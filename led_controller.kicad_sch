@@ -4486,16 +4486,6 @@
 	)
 	(wire
 		(pts
-			(xy 190.5 147.32) (xy 190.5 139.7)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "086b57b3-686d-489a-a5f6-2819ba9119d2")
-	)
-	(wire
-		(pts
 			(xy 138.43 29.21) (xy 138.43 39.37)
 		)
 		(stroke
@@ -4836,6 +4826,16 @@
 	)
 	(wire
 		(pts
+			(xy 193.04 142.24) (xy 190.5 142.24)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "46bcb8be-dff4-463e-9077-3fc53822dfbc")
+	)
+	(wire
+		(pts
 			(xy 59.69 36.83) (xy 53.34 36.83)
 		)
 		(stroke
@@ -5023,6 +5023,16 @@
 			(type default)
 		)
 		(uuid "72bae8b1-4c91-48ff-b757-0882c81fe2f1")
+	)
+	(wire
+		(pts
+			(xy 190.5 142.24) (xy 190.5 147.32)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "73626c2a-32db-4adf-95d8-d219ed295452")
 	)
 	(wire
 		(pts
@@ -5293,6 +5303,16 @@
 			(type default)
 		)
 		(uuid "af38f3bb-bd57-4d1b-acc4-d95415d6b5fc")
+	)
+	(wire
+		(pts
+			(xy 195.58 137.16) (xy 190.5 137.16)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b598a0f4-fafc-4e29-a45c-7006cdbff89b")
 	)
 	(wire
 		(pts
@@ -5716,9 +5736,9 @@
 			)
 		)
 	)
-	(global_label "IO6"
+	(global_label "IO7"
 		(shape input)
-		(at 190.5 137.16 0)
+		(at 195.58 137.16 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -5726,9 +5746,9 @@
 			)
 			(justify left)
 		)
-		(uuid "6ed75be2-d249-49fa-a03f-2977f5dac9fe")
+		(uuid "6f20a3e8-5f7b-400d-85cd-11fce9c4bccf")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 196.63 137.16 0)
+			(at 201.71 137.16 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6076,6 +6096,30 @@
 			)
 		)
 	)
+	(global_label "IO6"
+		(shape input)
+		(at 193.04 142.24 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "b401e12a-36ee-4e58-be3e-f44621c1a184")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 199.17 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(global_label "DIM-"
 		(shape input)
 		(at 194.31 43.18 270)
@@ -6161,30 +6205,6 @@
 		(uuid "c0e93642-4dff-4e3a-948e-3de82695fbd2")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 138.43 21.2053 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
-	(global_label "IO7"
-		(shape input)
-		(at 190.5 139.7 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "c47735db-ee83-4037-85a1-061cc153e785")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 196.63 139.7 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7113,86 +7133,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:R")
-		(at 186.69 147.32 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "38b7c484-156e-428d-b6fb-08ad2670f9a0")
-		(property "Reference" "R7"
-			(at 186.69 140.97 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "100ohm"
-			(at 186.69 143.51 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 186.69 149.098 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 186.69 147.32 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Resistor"
-			(at 186.69 147.32 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "34bee9e4-29f8-4f78-8e80-5e4bb6527e56")
-		)
-		(pin "2"
-			(uuid "f2c3132f-8d63-4536-bda9-40ae2446f482")
-		)
-		(instances
-			(project "led_controller"
-				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
-					(reference "R7")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "desk:KMR211G_LFS")
 		(at 36.83 129.54 0)
 		(unit 1)
@@ -7224,7 +7164,7 @@
 				)
 			)
 		)
-		(property "Footprint" "desk:KMR_2"
+		(property "Footprint" "kicad_projects_library:KMR_2"
 			(at 53.34 224.46 0)
 			(hide yes)
 			(show_name no)
@@ -7477,7 +7417,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "desk:STD120N4LF6"
+		(property "Footprint" "kicad_projects_library:STD120N4LF6"
 			(at 210.82 87.6299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7801,7 +7741,7 @@
 				)
 			)
 		)
-		(property "Footprint" "desk:ESP32C3MINI1N4X"
+		(property "Footprint" "kicad_projects_library:ESP32C3MINI1N4X"
 			(at 144.78 190.17 0)
 			(hide yes)
 			(show_name no)
@@ -8223,7 +8163,7 @@
 				)
 			)
 		)
-		(property "Footprint" "desk:5973324507F"
+		(property "Footprint" "kicad_projects_library:5973324507F"
 			(at 237.49 47.32 0)
 			(hide yes)
 			(show_name no)
@@ -9106,7 +9046,7 @@
 				)
 			)
 		)
-		(property "Footprint" "desk:XAL6060472MEC"
+		(property "Footprint" "kicad_projects_library:XAL6060472MEC"
 			(at 133.35 135.56 0)
 			(hide yes)
 			(show_name no)
@@ -9644,6 +9584,86 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:R")
+		(at 186.69 137.16 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "a40f00c8-0a7c-40f0-896e-a68f75956dfa")
+		(property "Reference" "R7"
+			(at 186.69 130.81 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100ohm"
+			(at 186.69 133.35 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 186.69 138.938 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 186.69 137.16 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 186.69 137.16 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "26782bc5-ad62-4afe-ae12-5ccb8e23770c")
+		)
+		(pin "2"
+			(uuid "a63548a8-a12b-4498-b7a6-213790fbe4fb")
+		)
+		(instances
+			(project "led_controller"
+				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
+					(reference "R7")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "desk:KMR211G_LFS")
 		(at 35.56 151.13 0)
 		(unit 1)
@@ -9675,7 +9695,7 @@
 				)
 			)
 		)
-		(property "Footprint" "desk:KMR_2"
+		(property "Footprint" "kicad_projects_library:KMR_2"
 			(at 52.07 246.05 0)
 			(hide yes)
 			(show_name no)
@@ -10493,7 +10513,7 @@
 				)
 			)
 		)
-		(property "Footprint" "desk:L6983N33QTR"
+		(property "Footprint" "kicad_projects_library:L6983N33QTR"
 			(at 91.44 124.13 0)
 			(hide yes)
 			(show_name no)
@@ -10862,7 +10882,7 @@
 				)
 			)
 		)
-		(property "Footprint" "desk:5973324507F"
+		(property "Footprint" "kicad_projects_library:5973324507F"
 			(at 104.14 -9.83 0)
 			(hide yes)
 			(show_name no)
@@ -11314,86 +11334,6 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 186.69 137.16 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "ed9e8d77-6290-4fb1-86e5-c2b202e2a72f")
-		(property "Reference" "R6"
-			(at 186.69 130.81 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "100ohm"
-			(at 186.69 133.35 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 186.69 138.938 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 186.69 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Resistor"
-			(at 186.69 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "ad089c0a-dac1-4186-88f0-10b77ee782b7")
-		)
-		(pin "2"
-			(uuid "402d0f61-8e71-4628-ae59-5049c61e251d")
-		)
-		(instances
-			(project "led_controller"
-				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
-					(reference "R6")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R")
 		(at 231.14 140.97 90)
 		(unit 1)
 		(body_style 1)
@@ -11467,6 +11407,86 @@
 			(project "led_controller"
 				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
 					(reference "R12")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 186.69 147.32 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "f79253e4-ad31-4a97-9885-65f63a0e32bc")
+		(property "Reference" "R6"
+			(at 186.69 140.97 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100ohm"
+			(at 186.69 143.51 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 186.69 149.098 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 186.69 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 186.69 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "eb26991f-d1c2-46d9-a53d-fbf02f8ed3de")
+		)
+		(pin "2"
+			(uuid "0c09262b-06ad-4db9-93f0-9037c54f1157")
+		)
+		(instances
+			(project "led_controller"
+				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
+					(reference "R6")
 					(unit 1)
 				)
 			)
