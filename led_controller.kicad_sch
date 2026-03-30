@@ -4486,6 +4486,16 @@
 	)
 	(wire
 		(pts
+			(xy 250.19 140.97) (xy 250.19 146.05)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "36dcc301-3d10-4eb8-9cdf-a97404aa8017")
+	)
+	(wire
+		(pts
 			(xy 148.59 153.67) (xy 148.59 156.21)
 		)
 		(stroke
@@ -5488,6 +5498,28 @@
 	)
 	(global_label "TX"
 		(shape input)
+		(at 227.33 140.97 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "847ec192-2982-4ef5-8b41-a4eeb96c8f95")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 222.1677 140.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "TX"
+		(shape input)
 		(at 115.57 171.45 180)
 		(fields_autoplaced yes)
 		(effects
@@ -6141,6 +6173,72 @@
 			(project "led_controller"
 				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
 					(reference "#PWR08")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GNDREF")
+		(at 250.19 146.05 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "0ba689f2-cf03-42ae-abb7-a188508d5c7f")
+		(property "Reference" "#PWR03"
+			(at 250.19 152.4 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "GNDREF"
+			(at 250.19 151.13 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 250.19 146.05 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 250.19 146.05 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GNDREF\" , reference supply ground"
+			(at 250.19 146.05 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "70a3934e-8dc8-4d26-83bf-d36115c8c1ca")
+		)
+		(instances
+			(project "led_controller"
+				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
+					(reference "#PWR03")
 					(unit 1)
 				)
 			)
@@ -7501,6 +7599,146 @@
 		)
 	)
 	(symbol
+		(lib_id "desk:5973324507F")
+		(at 250.19 140.97 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "5d3cfb7c-a33a-450d-93d7-3be4ad888923")
+		(property "Reference" "LED2"
+			(at 242.57 133.35 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "5973324507F"
+			(at 242.57 135.89 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "desk:5973324507F"
+			(at 237.49 47.32 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "https://s3-us-west-2.amazonaws.com/catsy.557/C18367A.pdf"
+			(at 237.49 -52.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Description" "Green 527nm LED Indication - Discrete 3V 0603 (1608 Metric)"
+			(at 250.19 140.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Height" "0.677"
+			(at 237.49 -252.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Manufacturer_Name" "Dialight"
+			(at 237.49 -352.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Manufacturer_Part_Number" "5973324507F"
+			(at 237.49 -452.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Mouser Part Number" "645-5973324507F"
+			(at 237.49 -552.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Mouser Price/Stock" "https://www.mouser.co.uk/ProductDetail/Dialight/5973324507F?qs=gTYE2QTfZfRQvTQx8uApgw%3D%3D"
+			(at 237.49 -652.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Arrow Part Number" ""
+			(at 237.49 -752.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(property "Arrow Price/Stock" ""
+			(at 237.49 -852.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+				(hide yes)
+			)
+		)
+		(pin "2"
+			(uuid "52f785e7-8cdf-4b7f-9641-d6c55a3e5bea")
+		)
+		(pin "1"
+			(uuid "b5e4c337-87ba-4359-b50f-7579daa66329")
+		)
+		(instances
+			(project "led_controller"
+				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
+					(reference "LED2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Device:C")
 		(at 92.71 104.14 0)
 		(unit 1)
@@ -7519,7 +7757,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "100nF/10v"
 			(at 96.52 105.4099 0)
 			(effects
 				(font
@@ -8055,7 +8293,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "100nF/10v"
 			(at 59.69 93.9799 0)
 			(effects
 				(font
@@ -8536,7 +8774,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "47uF"
+		(property "Value" "47uF/10v"
 			(at 146.05 45.7199 0)
 			(effects
 				(font
@@ -9165,7 +9403,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10uf"
+		(property "Value" "10uf/10v"
 			(at 107.95 105.4099 0)
 			(effects
 				(font
@@ -9602,7 +9840,7 @@
 	)
 	(symbol
 		(lib_id "desk:5973324507F")
-		(at 101.6 83.82 0)
+		(at 116.84 83.82 180)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -9611,14 +9849,6 @@
 		(fields_autoplaced yes)
 		(uuid "dc4b4ef5-821e-4151-9be0-fc39e88ff9a8")
 		(property "Reference" "LED1"
-			(at 109.22 73.66 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "5973324507F"
 			(at 109.22 76.2 0)
 			(effects
 				(font
@@ -9626,8 +9856,16 @@
 				)
 			)
 		)
+		(property "Value" "5973324507F"
+			(at 109.22 78.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "desk:5973324507F"
-			(at 114.3 177.47 0)
+			(at 104.14 -9.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9637,7 +9875,7 @@
 			)
 		)
 		(property "Datasheet" "https://s3-us-west-2.amazonaws.com/catsy.557/C18367A.pdf"
-			(at 114.3 277.47 0)
+			(at 104.14 -109.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9647,7 +9885,7 @@
 			)
 		)
 		(property "Description" "Green 527nm LED Indication - Discrete 3V 0603 (1608 Metric)"
-			(at 101.6 83.82 0)
+			(at 116.84 83.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9656,7 +9894,7 @@
 			)
 		)
 		(property "Height" "0.677"
-			(at 114.3 477.47 0)
+			(at 104.14 -309.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9666,7 +9904,7 @@
 			)
 		)
 		(property "Manufacturer_Name" "Dialight"
-			(at 114.3 577.47 0)
+			(at 104.14 -409.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9676,7 +9914,7 @@
 			)
 		)
 		(property "Manufacturer_Part_Number" "5973324507F"
-			(at 114.3 677.47 0)
+			(at 104.14 -509.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9686,7 +9924,7 @@
 			)
 		)
 		(property "Mouser Part Number" "645-5973324507F"
-			(at 114.3 777.47 0)
+			(at 104.14 -609.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9696,7 +9934,7 @@
 			)
 		)
 		(property "Mouser Price/Stock" "https://www.mouser.co.uk/ProductDetail/Dialight/5973324507F?qs=gTYE2QTfZfRQvTQx8uApgw%3D%3D"
-			(at 114.3 877.47 0)
+			(at 104.14 -709.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9706,7 +9944,7 @@
 			)
 		)
 		(property "Arrow Part Number" ""
-			(at 114.3 977.47 0)
+			(at 104.14 -809.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9716,7 +9954,7 @@
 			)
 		)
 		(property "Arrow Price/Stock" ""
-			(at 114.3 1077.47 0)
+			(at 104.14 -909.83 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9732,7 +9970,7 @@
 			(uuid "9c4f6c09-e999-4404-adc7-60d90e0c69ce")
 		)
 		(instances
-			(project ""
+			(project "led_controller"
 				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
 					(reference "LED1")
 					(unit 1)
@@ -10069,6 +10307,74 @@
 			(project "led_controller"
 				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
 					(reference "R6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 231.14 140.97 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "f6666464-c5ac-43e8-a175-2b25dd480499")
+		(property "Reference" "R12"
+			(at 231.14 134.62 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 231.14 137.16 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 231.14 142.748 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 231.14 140.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 231.14 140.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "21480cc1-c021-4191-aa32-f4d3da232e1a")
+		)
+		(pin "2"
+			(uuid "b59ed455-5c02-4e5e-86b4-94af9158bd6c")
+		)
+		(instances
+			(project "led_controller"
+				(path "/f7384fac-022b-47e0-8e4e-5c549011b8cf"
+					(reference "R12")
 					(unit 1)
 				)
 			)
