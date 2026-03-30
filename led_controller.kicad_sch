@@ -10343,7 +10343,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10uf/10v"
+		(property "Value" "10uF/10v"
 			(at 107.95 105.4099 0)
 			(show_name no)
 			(do_not_autoplace no)
