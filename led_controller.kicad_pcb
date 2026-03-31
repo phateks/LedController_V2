@@ -652,7 +652,7 @@
 			(uuid "398ce292-f2a8-4b0b-ad74-e3d1c95db039")
 		)
 		(embedded_fonts no)
-		(model "C:/Git Repos/kicad_projects_library/Parts/XAL6060-472MEC/3D/XAL6060-472MEC.stp"
+		(model "E:/Git/kicad_projects_library/Parts/XAL6060-472MEC/3D/XAL6060-472MEC.stp"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -3374,7 +3374,7 @@
 			(uuid "c1600273-d9e8-425a-859d-442ed7baa9e6")
 		)
 		(embedded_fonts no)
-		(model "C:/Git Repos/kicad_projects_library/Parts/LIB_ESP32-C3-MINI-1-N4X/ESP32-C3-MINI-1-N4X/3D/ESP32-C3-MINI-1-N4X.stp"
+		(model "E:/Git/kicad_projects_library/Parts/LIB_ESP32-C3-MINI-1-N4X/ESP32-C3-MINI-1-N4X/3D/ESP32-C3-MINI-1-N4X.stp"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -5961,7 +5961,7 @@
 			(uuid "e6c7c15c-2456-49e5-91fb-6de79b811fbb")
 		)
 		(embedded_fonts no)
-		(model "C:/Git Repos/kicad_projects_library/Parts/L6983N33QTR/3D/L6983N33QTR.stp"
+		(model "E:/Git/kicad_projects_library/Parts/L6983N33QTR/3D/L6983N33QTR.stp"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -6685,7 +6685,7 @@
 			(uuid "d304d34a-df5e-40ea-b1db-009717482163")
 		)
 		(embedded_fonts no)
-		(model "C:/Git Repos/kicad_projects_library/Parts/KMR211G_LFS/3D/KMR211G_LFS.stp"
+		(model "E:/Git/kicad_projects_library/Parts/KMR211G_LFS/3D/KMR211G_LFS.stp"
 			(offset
 				(xyz 0 0 0.01999999925)
 			)
@@ -7212,7 +7212,7 @@
 			(uuid "eb90aaa3-31b7-47ed-a3cb-876392b66f1c")
 		)
 		(embedded_fonts no)
-		(model "C:/Git Repos/kicad_projects_library/Parts/KMR211G_LFS/3D/KMR211G_LFS.stp"
+		(model "E:/Git/kicad_projects_library/Parts/KMR211G_LFS/3D/KMR211G_LFS.stp"
 			(offset
 				(xyz 0 0 0.01999999925)
 			)
