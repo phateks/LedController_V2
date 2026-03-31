@@ -737,7 +737,7 @@
         "uuid": "f7384fac-022b-47e0-8e4e-5c549011b8cf"
       }
     ],
-    "used_designators": "R6-7",
+    "used_designators": "R6-7,R13-15,LED3,#PWR18",
     "variants": []
   },
   "sheets": [
