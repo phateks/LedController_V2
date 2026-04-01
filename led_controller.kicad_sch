@@ -6853,7 +6853,7 @@
 				)
 			)
 		)
-		(property "Value" "100K"
+		(property "Value" "100 Ohm"
 			(at 43.18 27.94 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9876,7 +9876,7 @@
 				)
 			)
 		)
-		(property "Value" "100ohm"
+		(property "Value" "100 Ohm"
 			(at 186.69 133.35 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11863,7 +11863,7 @@
 				)
 			)
 		)
-		(property "Value" "100ohm"
+		(property "Value" "100 Ohm"
 			(at 186.69 143.51 90)
 			(show_name no)
 			(do_not_autoplace no)
