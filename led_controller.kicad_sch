@@ -4337,6 +4337,12 @@
 		(uuid "d579d277-f267-4d88-9953-595c4bc9fe59")
 	)
 	(junction
+		(at 52.07 40.64)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "dbec0acb-919d-4288-a3d7-3cc54456c303")
+	)
+	(junction
 		(at 148.59 120.65)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -4710,6 +4716,16 @@
 	)
 	(wire
 		(pts
+			(xy 52.07 40.64) (xy 52.07 41.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2c0e0ea3-43f4-4af5-b884-351dcbf1f129")
+	)
+	(wire
+		(pts
 			(xy 148.59 135.89) (xy 148.59 138.43)
 		)
 		(stroke
@@ -4750,7 +4766,7 @@
 	)
 	(wire
 		(pts
-			(xy 59.69 44.45) (xy 53.34 44.45)
+			(xy 59.69 44.45) (xy 50.8 44.45)
 		)
 		(stroke
 			(width 0)
@@ -4917,6 +4933,16 @@
 			(type default)
 		)
 		(uuid "50df2630-7868-497e-b67e-67b611febe32")
+	)
+	(wire
+		(pts
+			(xy 52.07 39.37) (xy 52.07 40.64)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5136f7d6-538f-4fa1-951a-a80780e01445")
 	)
 	(wire
 		(pts
@@ -5300,7 +5326,7 @@
 	)
 	(wire
 		(pts
-			(xy 53.34 43.18) (xy 59.69 41.91)
+			(xy 50.8 40.64) (xy 52.07 40.64)
 		)
 		(stroke
 			(width 0)
@@ -5390,6 +5416,16 @@
 	)
 	(wire
 		(pts
+			(xy 52.07 41.91) (xy 59.69 41.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cbe15288-9cd7-494b-8c69-707a5a1d3247")
+	)
+	(wire
+		(pts
 			(xy 57.15 132.08) (xy 57.15 137.16)
 		)
 		(stroke
@@ -5440,7 +5476,7 @@
 	)
 	(wire
 		(pts
-			(xy 53.34 44.45) (xy 53.34 43.18)
+			(xy 50.8 44.45) (xy 50.8 40.64)
 		)
 		(stroke
 			(width 0)
@@ -6012,31 +6048,7 @@
 	)
 	(global_label "3v3"
 		(shape input)
-		(at 52.07 39.37 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "a44e2c36-2e20-48c3-bf10-a29ae27c79df")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 45.6982 39.37 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-	)
-	(global_label "3v3"
-		(shape input)
-		(at 53.34 43.18 180)
+		(at 50.8 40.64 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -6046,7 +6058,7 @@
 		)
 		(uuid "a6e317db-e272-4312-94bc-380016796527")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 46.9682 43.18 0)
+			(at 44.4282 40.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11210,7 +11222,7 @@
 			)
 		)
 		(property "Value" "1 Mohm"
-			(at 55.88 38.354 90)
+			(at 55.88 37.338 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects

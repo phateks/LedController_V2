@@ -9412,8 +9412,8 @@
 			(justify left bottom)
 		)
 	)
-	(gr_text "status"
-		(at 102.91 39.91 0)
+	(gr_text "sts"
+		(at 103.80381 39.91 0)
 		(layer "F.SilkS")
 		(uuid "85250480-3a19-42fd-8a1e-359ef91bfac8")
 		(effects
