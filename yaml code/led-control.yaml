@@ -1,14 +1,24 @@
 esphome:
-  name: led-controller
+  name: led-control
+  friendly_name: led-control
 
 esp32:
   board: esp32-c3-devkitm-1
   framework:
-    type: esp-idf
+    type: arduino
 
+# Enable logging
 logger:
+
+# Enable Home Assistant API
 api:
+  encryption:
+    key: "kCKs0L8BMdAc2Zu8VycBtnhACl+DTr2IMzOkCvqmYyI="
+
 ota:
+  - platform: esphome
+    password: "b9b73adb48f00235d7f78cbe7ce7fd08"
+
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
