@@ -7691,6 +7691,7 @@
 		)
 		(property "Footprint" "kicad_projects_library:STD120N4LF6"
 			(at 210.82 87.6299 0)
+			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
