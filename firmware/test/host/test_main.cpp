@@ -60,7 +60,7 @@ int main() {
 
   // ---- two-button dimmer on the MOSFET: short press toggles, long press ramps, down never switches off
   {
-    DevCfg d; d.id = "m"; d.type = DT_DIMMER; d.out = OUT_MOS; d.inA = {0}; d.inB = {1}; d.gamma = 1.0f;
+    DevCfg d; d.fadeMs = 0; d.id = "m"; d.type = DT_DIMMER; d.out = OUT_MOS; d.inA = {0}; d.inB = {1}; d.gamma = 1.0f;
     Sim s({d});
     s.press(0, 100);
     CHECK(near(outs[OUT_MOS], 1.0f));
@@ -77,6 +77,7 @@ int main() {
   // ---- "both": the same two buttons drive the MOSFET dimmer AND the digital strip together
   {
     auto d = defaultDevices(SEL_BOTH);
+    for (auto& x : d) x.fadeMs = 0;
     Sim s(d);
     s.press(0, 100);
     CHECK(s.e.state(0).on && s.e.state(1).on);
@@ -89,7 +90,7 @@ int main() {
 
   // ---- RGB strip: colour from HA / web, brightness via gamma, colour kept while off
   {
-    DevCfg d; d.id = "p"; d.type = DT_RGB; d.out = OUT_PIX; d.inA = {0}; d.inB = {1}; d.gamma = 2.0f;
+    DevCfg d; d.fadeMs = 0; d.id = "p"; d.type = DT_RGB; d.out = OUT_PIX; d.inA = {0}; d.inB = {1}; d.gamma = 2.0f;
     Sim s({d});
     Color red; red.r = 255; red.g = 0; red.b = 0;
     s.e.command(0, -1, -1, &red);         // picking a colour switches on
@@ -105,9 +106,41 @@ int main() {
     CHECK(!s.e.state(0).on && s.e.state(0).color == blue);
   }
 
+  // ---- soft start / stop (fade): output follows the state at 100 % per fadeMs, state changes at once
+  {
+    DevCfg d; d.id = "f"; d.type = DT_DIMMER; d.out = OUT_MOS; d.inA = {0}; d.inB = {1}; d.gamma = 1.0f; d.fadeMs = 1000;
+    Sim s({d});
+    s.press(0, 100);                      // on (at release): state on at 100 % right away, output just started
+    CHECK(s.e.state(0).on && outs[OUT_MOS] > 0.0f && outs[OUT_MOS] < 0.1f);
+    s.step(1000);
+    CHECK(near(outs[OUT_MOS], 1.0f));
+    s.e.command(0, -1, 0.5f);             // 100 -> 50 % takes ~500 ms
+    s.step(250);
+    CHECK(outs[OUT_MOS] > 0.7f && outs[OUT_MOS] < 0.8f);
+    s.step(300);
+    CHECK(near(outs[OUT_MOS], 0.5f));
+    s.e.command(0, 0, -1);                // soft stop
+    CHECK(!s.e.state(0).on && outs[OUT_MOS] > 0.45f);
+    s.step(600);
+    CHECK(outs[OUT_MOS] == 0);
+    // RGB colour cross-fade
+    DevCfg p; p.id = "p"; p.type = DT_RGB; p.out = OUT_PIX; p.gamma = 1.0f; p.fadeMs = 1000;
+    Sim q({p});
+    Color red; red.r = 255; red.g = 0; red.b = 0;
+    q.e.command(0, 1, 1.0f, &red);
+    q.step(1100);
+    CHECK(cols[OUT_PIX] == red && near(outs[OUT_PIX], 1.0f));
+    Color blue; blue.r = 0; blue.g = 0; blue.b = 255;
+    q.e.command(0, -1, -1, &blue);
+    q.step(500);
+    CHECK(cols[OUT_PIX].r > 100 && cols[OUT_PIX].r < 155 && cols[OUT_PIX].b > 100 && cols[OUT_PIX].b < 155);
+    q.step(600);
+    CHECK(cols[OUT_PIX] == blue);
+  }
+
   // ---- switch on the MOSFET
   {
-    DevCfg d; d.id = "sw"; d.type = DT_SWITCH; d.out = OUT_MOS; d.inA = {0, 1}; d.mode = SW_PUSH;
+    DevCfg d; d.fadeMs = 0; d.id = "sw"; d.type = DT_SWITCH; d.out = OUT_MOS; d.inA = {0, 1}; d.mode = SW_PUSH;
     Sim s({d});
     s.press(0, 100);
     CHECK(outs[OUT_MOS] == 1);
@@ -147,6 +180,8 @@ int main() {
     CHECK(c.sys.statusLed && c.sys.txLed);
     CHECK(parse(R"({"sys":{"txLed":false}})", c, err) && !c.sys.txLed);
     CHECK(parse(R"({"sys":{"led":false}})", c, err) && !c.sys.statusLed);
+    CHECK(parse(R"({"devices":[{"id":"a","out":"MOS","fade":99999}]})", c, err) && c.devs[0].fadeMs == 10000);
+    CHECK(parse(R"({"devices":[{"id":"a","out":"MOS"}]})", c, err) && c.devs[0].fadeMs == 1000);
 
     // round trip, passwords redacted but kept from the old config
     Config def;

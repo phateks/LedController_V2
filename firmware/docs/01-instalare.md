@@ -69,7 +69,7 @@ pio device monitor
 [sys] LED Controller 1.0.0
 [cfg] no config, using defaults (MOS dimmer + digital strip, IN1 up / IN2 down)
 [pix] 60 x ws2811, order GRB, 180 bytes
-[hw] MOS on (PWM 1000 Hz, 14 bit) | PIX on
+[hw] MOS on (PWM 1000 Hz, 13 bit) | PIX on
 [net] setup AP 'LedController-91C4' started (pass 'ledcontroller') -> http://192.168.4.1
 ```
 

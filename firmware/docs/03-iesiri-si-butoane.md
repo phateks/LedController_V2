@@ -62,6 +62,8 @@ Butoanele (dimmer și bandă digitală):
 
 Setările de dimming (pas, interval, apăsare lungă, curbă gamma 2.0) sunt aceleași ca la LED Dimmer și House Master.
 
+**Tranziție (ms)**, implicit 1000 ms ca în ESPHome: aprinderea, stingerea, schimbarea luminozității din HA sau din interfață și schimbarea culorii se fac lin, în timpul ăsta (pentru o schimbare de la 0 la 100%; o schimbare mai mică durează proporțional mai puțin). 0 = instant. Comutatoarele on/off nu au tranziție.
+
 ## Cablarea butoanelor (J1)
 
 | J1 | Semnal |

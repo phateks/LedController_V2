@@ -29,16 +29,18 @@ static const uint8_t DEBOUNCE = 3;  // samples (x 10 ms)
 
 static uint8_t sel_ = SEL_BOTH;
 static uint16_t freq_ = 1000;
-static uint8_t bits_ = 14;
+static uint8_t bits_ = 13;
 static bool pwmOn_ = false;
 static float mosDuty_ = 0;
 static uint32_t mosWritten_ = 0xFFFFFFFF;
 
 // ---------------------------------------------------------------- PWM (LEDC)
-// Highest resolution the 80 MHz LEDC clock allows at this frequency (C3 max 14 bit)
+// Highest resolution the 80 MHz LEDC clock allows at this frequency, capped at 13 bit.
+// The C3 timer is 14 bit wide, but at 14 bit "fully on" does not work: Arduino-ESP32 writes
+// 2^bits for 100 % and 2^14 overflows the duty register -> the output went OFF at 100 %.
 static uint8_t bitsFor(uint16_t hz) {
   uint8_t b = 1;
-  while (b < 14 && (80000000UL >> (b + 1)) >= hz) ++b;
+  while (b < 13 && (80000000UL >> (b + 1)) >= hz) ++b;
   return b;
 }
 

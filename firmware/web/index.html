@@ -269,6 +269,7 @@ progress{width:100%}
       <div id="minBox"><label class="f">Ieșire minimă (%)</label><input type="number" id="d_min" min="0" max="99"></div>
       <div><label class="f" id="maxLabel">Ieșire maximă (%)</label><input type="number" id="d_max" min="1" max="100"></div>
       <div><label class="f">Curbă (gamma)</label><input type="number" id="d_gamma" step="0.1" min="0.3" max="4"></div>
+      <div><label class="f">Tranziție (ms)</label><input type="number" id="d_fade" min="0" max="10000" step="100"></div>
     </div>
     <div class="mute small" id="dimHint"></div>
   </div>
@@ -382,10 +383,10 @@ function renderDevTable(){const ds=CFG.devices||[];const u=usage();$('addBox').s
   $('devTable').innerHTML=ds.length?ds.map((d,i)=>'<tr><td><b>'+esc(d.name)+'</b><div class="mute small">'+esc(d.id)+'</div>'+'</td><td>'+(d.type=='dimmer'?'Dimmer':d.type=='rgb'?'Bandă digitală RGB':'Comutator · '+{push:'buton',latch:'întrerupător',follow:'urmărește'}[d.mode||'push'])+'</td><td>'+d.out+'</td><td class="small">'+(d.in||[]).join(', ')+((d.in2||[]).length?' ▲ / '+d.in2.join(', ')+' ▼':'')+'</td><td style="text-align:right;white-space:nowrap"><button class="btn sec sm" onclick="editDev('+i+')">Editează</button> <button class="btn sec sm" onclick="delDev('+i+')">✕</button></td></tr>').join(''):'<tr><td colspan="5" class="mute">Niciun dispozitiv.</td></tr>'}
 function delDev(i){if(!confirm('Ștergi '+CFG.devices[i].name+'?'))return;CFG.devices.splice(i,1);setDirty(true);renderAll()}
 function editDev(i){editIdx=i;if(i<0){const u=usage();const fo=HW.outputs.find(o=>outOn(o.id)&&!u.outs[o.id]);if(!fo){toast('Toate ieșirile active au deja un dispozitiv',1);return}
-    edit={id:'',name:'',type:fo.id=='PIX'?'rgb':'dimmer',out:fo.id,in:[],in2:[],mode:'push',ha:'light',step:5,tick:100,long:400,min:0,max:fo.id=='PIX'?80:100,gamma:2,restore:true}}else edit=clone(CFG.devices[i]);
+    edit={id:'',name:'',type:fo.id=='PIX'?'rgb':'dimmer',out:fo.id,in:[],in2:[],mode:'push',ha:'light',step:5,tick:100,long:400,min:0,max:fo.id=='PIX'?80:100,gamma:2,fade:1000,restore:true}}else edit=clone(CFG.devices[i]);
   edit._autoId=i<0;$('dmTitle').textContent=i>=0?'Editează dispozitiv':'Dispozitiv nou';
   $('d_name').value=edit.name;$('d_id').value=edit.id;fillOut();fillType();$('d_mode').value=edit.mode||'push';$('d_ha').value=edit.ha||'light';
-  ['step','tick','long','min','max','gamma'].forEach(k=>$('d_'+k).value=edit[k]!=null?edit[k]:{step:5,tick:100,long:400,min:0,max:100,gamma:2}[k]);
+  ['step','tick','long','min','max','gamma','fade'].forEach(k=>$('d_'+k).value=edit[k]!=null?edit[k]:{step:5,tick:100,long:400,min:0,max:100,gamma:2,fade:1000}[k]);
   $('d_restore').checked=edit.restore!==false;$('dmErr').textContent='';devVis();$('devModal').classList.add('show')}
 function autoId(){if(edit&&edit._autoId)$('d_id').value=slug($('d_name').value)}
 function fillType(){const pix=edit.out=='PIX';
@@ -394,7 +395,7 @@ function fillType(){const pix=edit.out=='PIX';
 function outChg(){edit.out=$('d_out').value;fillType();devVis()}
 function devVis(){const t=$('d_type').value;edit.type=t;const dim=t!='switch';$('swBox').style.display=t=='switch'?'block':'none';$('dimBox').style.display=dim?'block':'none';
   $('minBox').style.display=t=='rgb'?'none':'block';$('maxLabel').textContent=t=='rgb'?'Luminozitate maximă (%) – limitează curentul':'Ieșire maximă (%)';
-  $('dimHint').textContent=t=='rgb'?'Culoarea se alege din tabul Stare sau din Home Assistant. Butoanele aprind/sting și reglează luminozitatea. La benzi lungi ține „luminozitate maximă” sub 100% ca să nu suprasoliciți sursa.':'Curba 2.0 dă pași egali pentru ochi pe benzi LED. Dacă banda pâlpâie sau nu aprinde la luminozitate mică, ridică „ieșire minimă” (ex. 2-5%).';
+  $('dimHint').textContent=t=='rgb'?'Culoarea se alege din tabul Stare sau din Home Assistant. Butoanele aprind/sting și reglează luminozitatea. La benzi lungi ține „luminozitate maximă” sub 100% ca să nu suprasoliciți sursa. Tranziția se aplică și la schimbarea culorii.':'Curba 2.0 dă pași egali pentru ochi pe benzi LED. Dacă banda pâlpâie sau nu aprinde la luminozitate mică, ridică „ieșire minimă” (ex. 2-5%). Tranziția = cât durează aprinderea/stingerea lină de la 0 la 100% (1000 ms ca în ESPHome, 0 = instant).';
   $('inALabel').textContent=dim?'Butoane „sus” (sau butonul unic)':'Butoane (mai multe = comandă din mai multe locuri)';
   if(t=='switch')edit.in2=[];renderChips()}
 function fillOut(){const u=usage();const mine=editIdx>=0?CFG.devices[editIdx].out:'';
@@ -408,9 +409,9 @@ function renderChips(){$('inA').innerHTML=chipList(edit.in||[],'in');$('inB').in
 function addIn(key,n){if(!n)return;edit[key]=edit[key]||[];const other=key=='in'?'in2':'in';if(edit[key].includes(n)||(edit[other]||[]).includes(n)){toast(n+' e deja în listă',1);return}edit[key].push(n);renderChips()}
 function rmIn(key,k){edit[key].splice(k,1);renderChips()}
 function devOk(){const d=edit;d.name=$('d_name').value.trim();d.id=$('d_id').value.trim();d.type=$('d_type').value;d.out=$('d_out').value;
-  if(d.type=='switch'){d.mode=$('d_mode').value;d.ha=$('d_ha').value;delete d.in2;['step','tick','long','min','max','gamma'].forEach(k=>delete d[k])}
-  else if(d.type=='rgb'){['step','tick','long','max'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.min=0;d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
-  else{['step','tick','long','min','max'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
+  if(d.type=='switch'){d.mode=$('d_mode').value;d.ha=$('d_ha').value;delete d.in2;['step','tick','long','min','max','gamma','fade'].forEach(k=>delete d[k])}
+  else if(d.type=='rgb'){['step','tick','long','max','fade'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.min=0;d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
+  else{['step','tick','long','min','max','fade'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
   d.restore=$('d_restore').checked;delete d._autoId;
   const err=!d.name?'Pune un nume':!/^[a-z0-9_]{1,32}$/.test(d.id)?'ID: doar a-z, 0-9, _':!d.out?'Alege ieșirea':
     CFG.devices.filter((x,i)=>i!=editIdx).some(x=>x.id==d.id)?'ID-ul există deja':
@@ -425,8 +426,8 @@ async function sendCfg(body,okMsg){try{const r=await api('/api/config',{method:'
     if(r.reboot){if(confirm(okMsg+'\nSetările de rețea/acces se aplică după repornire. Repornesc acum?'))post('/api/reboot','Repornesc… reconectează-te la noua adresă.')}else toast(okMsg);
     await loadCfg();return true}catch(e){toast(e.message,1);return false}}
 const LISTS=['devices','outputs'];
-const DEFDEV={MOS:{id:'led_clasic',name:'LED clasic',type:'dimmer',out:'MOS',in:['IN1'],in2:['IN2'],step:5,tick:100,long:400,min:0,max:100,gamma:2,restore:true},
-  PIX:{id:'led_digital',name:'LED digital',type:'rgb',out:'PIX',in:['IN1'],in2:['IN2'],step:5,tick:100,long:400,min:0,max:80,gamma:2,restore:true}};
+const DEFDEV={MOS:{id:'led_clasic',name:'LED clasic',type:'dimmer',out:'MOS',in:['IN1'],in2:['IN2'],step:5,tick:100,long:400,min:0,max:100,gamma:2,fade:1000,restore:true},
+  PIX:{id:'led_digital',name:'LED digital',type:'rgb',out:'PIX',in:['IN1'],in2:['IN2'],step:5,tick:100,long:400,min:0,max:80,gamma:2,fade:1000,restore:true}};
 function setSel(v){const o=CFG.outputs;const drop=CFG.devices.filter(d=>(d.out=='MOS'&&v=='pix')||(d.out=='PIX'&&v=='mos'));
   if(drop.length&&!confirm('Ieșirea dezactivată are dispozitivul „'+drop.map(d=>d.name).join(', ')+'”. Îl șterg?')){renderSel();return}
   o.use=v;CFG.devices=CFG.devices.filter(d=>!drop.includes(d));

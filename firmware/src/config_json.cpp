@@ -208,6 +208,7 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       dc.maxPct = clampv<int>(d["max"] | 100, 1, 100);
       if (dc.maxPct <= dc.minPct) { err = dc.id + ": max trebuie să fie mai mare decât min"; return false; }
       dc.gamma = clampv<float>(d["gamma"] | 2.0f, 0.3f, 4.0f);
+      dc.fadeMs = clampv<int>(d["fade"] | 1000, 0, 10000);
       if (dc.type == DT_RGB) dc.minPct = 0;  // pixels have their own resolution, no offset needed
       dc.restore = d["restore"] | true;
       c.devs.push_back(dc);
@@ -284,6 +285,7 @@ void configToJson(const Config& c, JsonObject j, bool redact) {
       o["min"] = d.minPct;
       o["max"] = d.maxPct;
       o["gamma"] = d.gamma;
+      o["fade"] = d.fadeMs;
     } else {
       o["mode"] = d.mode == SW_LATCH ? "latch" : d.mode == SW_FOLLOW ? "follow" : "push";
       o["ha"] = d.haLight ? "light" : "switch";

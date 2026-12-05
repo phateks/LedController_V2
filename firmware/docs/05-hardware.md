@@ -31,7 +31,7 @@ Banda clasică se leagă cu `+` la VCC (J2 sau J3 pin 1) și `−` la **J4 pin 2
 
 ## Limite
 
-- **MOSFET IRLR7843**, comandat direct din 3,3 V: ~4–5 A continuu (README-ul plăcii: până la 5 A). PWM implicit 1 kHz, 14 biți.
+- **MOSFET IRLR7843**, comandat direct din 3,3 V: ~4–5 A continuu (README-ul plăcii: până la 5 A). PWM implicit 1 kHz, 13 biți (14 biți nu pot da 100%: ieșirea s-ar stinge la maxim).
 - **Banda digitală:** maxim 1000 de pixeli; un cadru durează ~30 µs/pixel (60 pixeli ≈ 2 ms). Banda e retrimisă la fiecare schimbare și, pentru siguranță, la fiecare 2 s.
 - Curentul benzii digitale **nu trece prin placă** decât pe traseul VCC/GND al J3; la benzi mari alimentează banda direct din sursă și leagă doar DATA + GND la placă.
 
