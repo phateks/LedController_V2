@@ -146,13 +146,42 @@ static void checkSetupButton(uint32_t now) {
 //   no network      : fast blink (250 ms)
 //   online, no MQTT : short flash every 2 s (only when MQTT is enabled)
 //   all good        : steady on
-//   BOOT held       : off, then fast flicker after 10 s
+//   BOOT held       : off, then fast flicker after 10 s (shown even with the LED switched off)
+// Sistem tab: status LED on / off
+// LED3 is wired to TXD0 (GPIO21): lit whenever the UART line idles high.
+// Turning it off = stop the serial log and hold the pin low.
+static void txLed(bool want) {
+  static int8_t cur = 1;  // Serial is started in setup()
+  if ((int8_t)want == cur) return;
+  cur = want;
+  if (want) {
+    Serial.begin(115200);
+    Serial.println("[sys] serial log on");
+  } else {
+    Serial.println("[sys] serial log off (LED3 dark)");
+    Serial.flush();
+    Serial.end();
+    pinMode(21, OUTPUT);
+    digitalWrite(21, LOW);
+  }
+}
+
 static void statusLed(uint32_t now) {
+  bool en, mq, tx;
+  {
+    app::Lock l;
+    en = app::cfg.sys.statusLed;
+    mq = app::cfg.mqtt.enabled;
+    tx = app::cfg.sys.txLed;
+  }
+  txLed(tx);
+
   bool on;
   if (btnSince) on = (now - btnSince > 10000) ? ((now / 60) & 1) : false;
+  else if (!en) on = false;
   else if (net::setupMode() || net::apActive()) on = (now / 500) & 1;
   else if (!net::connected()) on = (now / 125) & 1;
-  else if (app::cfg.mqtt.enabled && !mqtt::connected()) on = (now % 2000) < 120;
+  else if (mq && !mqtt::connected()) on = (now % 2000) < 120;
   else on = true;
   hal::statusLed(on);
 }

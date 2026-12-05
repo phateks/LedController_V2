@@ -34,7 +34,7 @@ Placa e doar pe WiFi. Dacă o pui pe SSID-ul de IoT, broker-ul MQTT trebuie să 
 
 **Sistem → Parolă interfață**, utilizator `admin`. Se cere la interfață, la API și la actualizarea firmware-ului. În modul AP interfața e deschisă, ca să nu rămâi blocat dacă uiți parola.
 
-## LED-ul de stare (LED2, verde)
+## LED-ul de stare (LED2)
 
 | LED | Înseamnă |
 |---|---|
@@ -44,7 +44,9 @@ Placa e doar pe WiFi. Dacă o pui pe SSID-ul de IoT, broker-ul MQTT trebuie să 
 | Aprins continuu | Totul în regulă |
 | Stins, apoi pâlpâie repede | Ții apăsat BOOT; după 10 s poți elibera → repornește în AP |
 
-LED3 clipește la activitate pe serial (TX), LED1 arată alimentarea de 3,3 V.
+Din **Sistem → LED de stare → Oprit** nu se mai aprinde deloc. Singura excepție e pâlpâitul după 10 s de BOOT ținut apăsat, ca să știi când să eliberezi.
+
+LED3 e legat pe linia TX a serialului, care stă pe 1 în repaus, deci e aprins tot timpul și pâlpâie la log. Îl stingi din **Sistem → LED de pe TX → Stins**: firmware-ul oprește log-ul serial și ține linia pe 0. Când ai nevoie de log, îl repornești de acolo. Placa nou programată pornește cu log-ul activ până se încarcă setarea, deci LED3 se aprinde scurt la fiecare pornire. LED1 arată alimentarea de 3,3 V și nu poate fi stins din firmware.
 
 ## Ce se întâmplă când pică rețeaua
 

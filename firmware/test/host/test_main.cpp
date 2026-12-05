@@ -144,6 +144,9 @@ int main() {
     CHECK(!parse(R"({"devices":[{"id":"a","out":"MOS","in":["IN3"]}]})", c, err));
     CHECK(!parse(R"({"devices":[{"id":"a","out":"MOS","in":["IN1"],"in2":["IN1"]}]})", c, err));
     CHECK(parse(R"({"sys":{"pwmFreq":50000},"net":{"ssid":"x","pass":"p"}})", c, err) && c.sys.pwmFreq == 20000 && c.net.ssid == "x");
+    CHECK(c.sys.statusLed && c.sys.txLed);
+    CHECK(parse(R"({"sys":{"txLed":false}})", c, err) && !c.sys.txLed);
+    CHECK(parse(R"({"sys":{"led":false}})", c, err) && !c.sys.statusLed);
 
     // round trip, passwords redacted but kept from the old config
     Config def;

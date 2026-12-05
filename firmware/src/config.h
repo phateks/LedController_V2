@@ -26,6 +26,8 @@ struct SysCfg {
   std::string host = "ledcontroller";    // mDNS host name -> ledcontroller.local
   std::string admin;                     // web UI password (user "admin"), empty = none
   uint16_t pwmFreq = 1000;               // MOSFET PWM frequency (Hz)
+  bool statusLed = true;                 // status LED (LED2) on/off; off = never lit except the BOOT-hold feedback
+  bool txLed = true;                     // LED3 sits on TXD0 (lit while the line idles high); false = serial log off, LED3 dark
 };
 
 // Addressable LED chip families (timing + colour channels)

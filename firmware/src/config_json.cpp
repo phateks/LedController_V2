@@ -123,6 +123,9 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
     if (!s["host"].isNull()) c.sys.host = str(s["host"]);
     if (s["admin"].is<const char*>()) c.sys.admin = str(s["admin"]);
     if (!s["pwmFreq"].isNull()) c.sys.pwmFreq = clampv<int>(s["pwmFreq"].as<int>(), 100, 20000);
+    if (!s["led"].isNull()) c.sys.statusLed = s["led"].as<bool>();
+    if (!s["txLed"].isNull()) c.sys.txLed = s["txLed"].as<bool>();
+
     if (c.sys.host.empty()) c.sys.host = "ledcontroller";
   }
 
@@ -253,6 +256,8 @@ void configToJson(const Config& c, JsonObject j, bool redact) {
   s["host"] = c.sys.host;
   putSecret(s, "admin", c.sys.admin, redact);
   s["pwmFreq"] = c.sys.pwmFreq;
+  s["led"] = c.sys.statusLed;
+  s["txLed"] = c.sys.txLed;
 
   JsonObject ou = j["outputs"].to<JsonObject>();
   ou["use"] = c.out.sel == SEL_MOS ? "mos" : c.out.sel == SEL_PIX ? "pix" : "both";

@@ -204,6 +204,12 @@ progress{width:100%}
         <div><label class="f">Nume placă (în HA)</label><input type="text" id="s_name"></div>
         <div><label class="f">Parolă interfață (utilizator admin) <span id="s_adminSet" class="mute"></span></label><input type="password" id="s_admin" placeholder="neschimbată"></div>
         <div><label class="f">Frecvență PWM MOSFET (Hz)</label><input type="number" id="s_freq" min="100" max="20000"></div>
+        <div><label class="f">LED de stare (LED2)</label><select id="s_led">
+          <option value="1">Pornit</option>
+          <option value="0">Oprit</option></select></div>
+        <div><label class="f">LED de pe TX (LED3)</label><select id="s_txLed">
+          <option value="1">Aprins (log serial activ)</option>
+          <option value="0">Stins (oprește log-ul serial)</option></select></div>
       </div>
       <div class="mute small" id="pwmInfo">1000 Hz e un compromis bun. Dacă banda LED „cântă” sau camera telefonului vede dungi, încearcă 2000-4000 Hz (rezoluția scade puțin la frecvențe mari).</div>
       <div class="acts"><button class="btn" onclick="saveSys()">Salvează</button></div>
@@ -439,7 +445,7 @@ function saveNet(){if(!$('n_ssid').value.trim()){toast('Alege rețeaua WiFi (SSI
   if($('n_pass').value)n.pass=$('n_pass').value;sendCfg({net:n,sys:{host:$('s_host').value.trim()}},'Rețea salvată')}
 function saveMqtt(){const m={enabled:$('m_en').value=='1',host:$('m_host').value.trim(),port:parseInt($('m_port').value)||1883,user:$('m_user').value.trim(),base:$('m_base').value.trim(),disc:$('m_disc').value.trim()};
   if($('m_pass').value)m.pass=$('m_pass').value;sendCfg({mqtt:m},'MQTT salvat')}
-function saveSys(){const s={name:$('s_name').value.trim(),pwmFreq:parseInt($('s_freq').value)||1000};if($('s_admin').value)s.admin=$('s_admin').value;sendCfg({sys:s},'Salvat')}
+function saveSys(){const s={name:$('s_name').value.trim(),pwmFreq:parseInt($('s_freq').value)||1000,led:$('s_led').value=='1',txLed:$('s_txLed').value=='1'};if($('s_admin').value)s.admin=$('s_admin').value;sendCfg({sys:s},'Salvat')}
 function restore(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let j;try{j=JSON.parse(r.result)}catch(e){toast('Fișier JSON invalid',1);return}
   ['net','mqtt','sys'].forEach(k=>{if(j[k]){delete j[k].pass;delete j[k].passSet;delete j[k].admin;delete j[k].adminSet}});
   if(confirm('Restaurez configurația din '+f.name+'? (parolele existente se păstrează)'))sendCfg(j,'Configurație restaurată')};r.readAsText(f);inp.value=''}
@@ -464,7 +470,7 @@ function fillForms(){const n=CFG.net,m=CFG.mqtt,s=CFG.sys;
   $('n_dhcp').value=n.dhcp?'1':'0';['ip','gw','mask','dns'].forEach(k=>$('n_'+k).value=n[k]||'');netVis();
   $('m_en').value=m.enabled?'1':'0';$('m_host').value=m.host;$('m_port').value=m.port;$('m_user').value=m.user;$('m_pass').value='';$('m_passSet').textContent=m.passSet?'(setată)':'';$('m_pass').placeholder=m.passSet?'neschimbată':'';
   $('m_base').value=m.base;$('m_disc').value=m.disc;$('mqName').textContent=s.name;$('mqEx').textContent=m.base+'/<id>/set';
-  $('s_name').value=s.name;$('s_host').value=s.host;$('hostPrev').textContent=s.host;$('s_admin').value='';$('s_adminSet').textContent=s.adminSet?'(setată)':'';$('s_admin').placeholder=s.adminSet?'neschimbată':'fără parolă';$('s_freq').value=s.pwmFreq;
+  $('s_name').value=s.name;$('s_host').value=s.host;$('hostPrev').textContent=s.host;$('s_admin').value='';$('s_adminSet').textContent=s.adminSet?'(setată)':'';$('s_admin').placeholder=s.adminSet?'neschimbată':'fără parolă';$('s_freq').value=s.pwmFreq;$('s_led').value=s.led===false?'0':'1';$('s_txLed').value=s.txLed===false?'0':'1';
   $('hname').textContent=s.name;document.title=s.name}
 function renderAll(){renderSel();renderInMap();renderOutMap();renderLiveDevs();renderDevTable();updOutputs()}
 async function loadCfg(){const c=await api('/api/config');SAVED=clone(c);
