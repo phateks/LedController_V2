@@ -113,6 +113,17 @@ static void ioTask(void*) {
       app::engine.onInputs(in, now);
       app::engine.tick(now);
       hal::flush(now);
+      // The output indicator in the web UI follows fades too (at most ~10 updates/s)
+      static float sentDuty[N_OUT];
+      static uint32_t lastOutPush = 0;
+      if (now - lastOutPush >= 100) {
+        bool diff = false;
+        for (uint8_t o = 0; o < N_OUT; ++o) {
+          float d = app::outputDuty(o);
+          if (fabsf(d - sentDuty[o]) > 0.001f) { sentDuty[o] = d; diff = true; }
+        }
+        if (diff) { app::devDirty |= 0x80000000u; lastOutPush = now; }
+      }
       if (memcmp(last, in, sizeof last) != 0) {
         memcpy(last, in, sizeof last);
         app::inDirty = true;
