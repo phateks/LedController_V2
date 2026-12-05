@@ -1,4 +1,4 @@
-// User configuration (stored as /config.json on LittleFS).
+// User configuration (stored as /config.json on LittleFS, or in NVS on ex-ESPHome boards).
 #pragma once
 #include <string>
 #include <vector>

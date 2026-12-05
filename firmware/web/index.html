@@ -358,7 +358,7 @@ function renderStatus(){if(!ST)return;
   $('chipTable').innerHTML='<tr><td>GPIO5</td><td>MOSFET (J4 DIM-)</td><td class="'+(ST.mos?'okc':'mute')+'">'+(ST.mos?ST.pwmHz+' Hz · '+ST.pwmBits+' bit':'dezactivat')+'</td></tr>'+
     '<tr><td>GPIO4</td><td>Bandă digitală (J3 DATA)</td><td class="'+(!ST.pix?'mute':ST.pixOk?'okc':'err')+'">'+(!ST.pix?'dezactivată':ST.pixOk?ST.leds+' pixeli':'eroare driver RMT')+'</td></tr>'+
     '<tr><td>GPIO6 / 7</td><td>Butoane IN1 / IN2 (J1)</td><td class="okc">pull-up intern</td></tr>';
-  $('sysInfo').textContent='Firmware '+ST.fw+' · ID '+ST.uid+' · MAC '+ST.mac+' · uptime '+fmtUp(ST.up)+' · RAM liber '+Math.round(ST.heap/1024)+' kB'}
+  $('sysInfo').textContent='Firmware '+ST.fw+' · ID '+ST.uid+' · MAC '+ST.mac+' · uptime '+fmtUp(ST.up)+' · RAM liber '+Math.round(ST.heap/1024)+' kB · config în '+(ST.store||'?')}
 function fmtUp(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+'z ':'')+h+'h '+m+'m'}
 
 // ---------------------------------------------------------------- websocket

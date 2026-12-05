@@ -6,13 +6,36 @@ namespace app {
 
 static const char* CFG_FILE = "/config.json";
 static const char* CFG_TMP = "/config.tmp";
+static bool fs_ = false;
+
+// The config lives in /config.json on LittleFS (partition "spiffs"). A board updated over the air
+// from ESPHome (esp-idf) keeps ESPHome's partition table, which has no "spiffs" partition: there
+// the config goes into NVS instead (namespace "lccfg", blob "cfg"). OTA never changes partitions.
+bool storageBegin() {
+  fs_ = LittleFS.begin(true);
+  Serial.printf("[cfg] storage: %s\n", fs_ ? "LittleFS /config.json" : "NVS (no spiffs partition)");
+  return fs_;
+}
+const char* storageName() { return fs_ ? "LittleFS" : "NVS"; }
 
 bool loadConfig(Config& c) {
-  File f = LittleFS.open(CFG_FILE, "r");
-  if (!f) return false;
   JsonDocument doc;
-  DeserializationError e = deserializeJson(doc, f);
-  f.close();
+  DeserializationError e;
+  if (fs_) {
+    File f = LittleFS.open(CFG_FILE, "r");
+    if (!f) return false;
+    e = deserializeJson(doc, f);
+    f.close();
+  } else {
+    Preferences p;
+    if (!p.begin("lccfg", true)) return false;
+    size_t n = p.getBytesLength("cfg");
+    std::string buf(n, '\0');
+    if (n) p.getBytes("cfg", &buf[0], n);
+    p.end();
+    if (!n) return false;
+    e = deserializeJson(doc, buf);
+  }
   if (e) {
     Serial.printf("[cfg] parse error: %s\n", e.c_str());
     return false;
@@ -29,6 +52,15 @@ bool loadConfig(Config& c) {
 bool saveConfig(const Config& c) {
   JsonDocument doc;
   configToJson(c, doc.to<JsonObject>(), false);
+  if (!fs_) {
+    std::string s;
+    serializeJson(doc, s);
+    Preferences p;
+    if (!p.begin("lccfg", false)) return false;
+    size_t n = p.putBytes("cfg", s.data(), s.size());
+    p.end();
+    return n == s.size();
+  }
   File f = LittleFS.open(CFG_TMP, "w");
   if (!f) return false;
   size_t n = serializeJson(doc, f);
@@ -39,8 +71,11 @@ bool saveConfig(const Config& c) {
 }
 
 void factoryReset() {
-  LittleFS.remove(CFG_FILE);
+  if (fs_) LittleFS.remove(CFG_FILE);
   Preferences p;
+  p.begin("lccfg", false);
+  p.clear();
+  p.end();
   p.begin("lc", false);
   p.clear();
   p.end();
