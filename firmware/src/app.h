@@ -49,8 +49,6 @@ void requestReboot(uint32_t delayMs = 800);
 std::string uid();                 // "lc_a1b2c3" (from MAC)
 
 // storage.cpp
-bool storageBegin();               // LittleFS, or NVS when the partition table has no "spiffs" (ex-ESPHome)
-const char* storageName();
 bool loadConfig(Config& c);
 bool saveConfig(const Config& c);
 void factoryReset();

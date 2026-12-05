@@ -196,7 +196,7 @@ void setup() {
   app::mx = xSemaphoreCreateMutex();
   app::cmdQ = xQueueCreate(32, sizeof(Cmd));
 
-  app::storageBegin();
+  if (!LittleFS.begin(true)) Serial.println("[sys] LittleFS mount failed");
   if (!app::loadConfig(app::cfg)) {
     Serial.println("[cfg] no config, using defaults (MOS dimmer + digital strip, IN1 up / IN2 down)");
     app::cfg.devs = defaultDevices(app::cfg.out.sel);

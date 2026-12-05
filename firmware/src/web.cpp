@@ -78,7 +78,6 @@ static void statusInfo(JsonObject o) {
   o["mqtt"] = mqtt::stateText();
   o["up"] = millis() / 1000;
   o["heap"] = ESP.getFreeHeap();
-  o["store"] = app::storageName();
   uint8_t sel;
   {
     app::Lock l;
