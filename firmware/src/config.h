@@ -1,0 +1,62 @@
+// User configuration (stored as /config.json on LittleFS).
+#pragma once
+#include <string>
+#include <vector>
+#include <ArduinoJson.h>
+#include "logic.h"
+
+struct NetCfg {
+  std::string ssid, pass;
+  bool dhcp = true;
+  std::string ip, gw, mask, dns;
+  bool configured() const { return !ssid.empty(); }
+};
+
+struct MqttCfg {
+  bool enabled = false;
+  std::string host;
+  uint16_t port = 1883;
+  std::string user, pass;
+  std::string base = "ledcontroller";    // topic prefix
+  std::string disc = "homeassistant";    // HA discovery prefix
+};
+
+struct SysCfg {
+  std::string name = "LED Controller";
+  std::string host = "ledcontroller";    // mDNS host name -> ledcontroller.local
+  std::string admin;                     // web UI password (user "admin"), empty = none
+  uint16_t pwmFreq = 1000;               // MOSFET PWM frequency (Hz)
+};
+
+// Addressable LED chip families (timing + colour channels)
+enum Chip : uint8_t { CHIP_WS2812 = 0, CHIP_WS2811 = 1, CHIP_WS2811_400 = 2, CHIP_SK6812 = 3 };
+inline bool chipRgbw(Chip c) { return c == CHIP_SK6812; }
+
+struct OutCfg {
+  uint8_t sel = SEL_BOTH;        // which outputs are used (OutSel)
+  uint16_t leds = 60;            // digital strip: number of pixels (WS2811 12 V: 1 pixel = 3 LEDs)
+  Chip chip = CHIP_WS2811;
+  std::string order = "GRB";     // byte order on the wire (RGB permutation, + W for RGBW chips)
+};
+constexpr uint16_t MAX_LEDS = 1000;    // 1000 x 30 us = 30 ms per frame, 3-4 kB RAM
+
+struct Config {
+  NetCfg net;
+  MqttCfg mqtt;
+  SysCfg sys;
+  OutCfg out;
+  std::vector<DevCfg> devs;
+};
+
+// Factory default for an output selection:
+//   MOS -> dimmer "LED clasic", PIX -> RGB strip "LED digital", both driven by IN1 (up) / IN2 (down)
+std::vector<DevCfg> defaultDevices(uint8_t sel = SEL_BOTH);
+
+const char* chipName(Chip c);
+bool parseChip(const std::string& s, Chip& c);
+
+// Parse + validate. Secrets missing from the JSON are taken from `old`.
+// Returns false and fills err (Romanian, user-facing) on validation failure.
+bool configFromJson(JsonVariantConst j, const Config& old, Config& out, std::string& err);
+// redact = true replaces passwords with "" and adds "...Set": true flags.
+void configToJson(const Config& c, JsonObject j, bool redact);
