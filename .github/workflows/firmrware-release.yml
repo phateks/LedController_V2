@@ -1,0 +1,98 @@
+# Firmware build + GitHub release for the LED Controller V2 (folder firmware/)
+#
+# Release:   git tag fw-v1.0.1 && git push origin fw-v1.0.1
+#            -> builds, creates the release "Firmware 1.0.1" with:
+#               led_controller-1.0.1.bin          (OTA: web UI "Actualizare firmware" / pio ..._ota)
+#               led_controller-1.0.1-factory.bin  (full image for a new board, flash at 0x0)
+# Test only: Actions -> "Firmware release" -> Run workflow (builds, no release, files as artifact)
+#
+# The version shown in the web UI / Home Assistant is taken from the tag
+# (FW_VERSION in firmware/src/app.h is overwritten during the build).
+name: Firmware release
+
+on:
+  push:
+    tags: ["fw-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version from tag
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/fw-v* ]]; then
+            VER="${GITHUB_REF#refs/tags/fw-v}"
+          else
+            VER="$(grep -oP '#define FW_VERSION "\K[^"]+' src/app.h)-dev+${GITHUB_SHA::7}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          sed -i "s/#define FW_VERSION \".*\"/#define FW_VERSION \"$VER\"/" src/app.h
+          grep FW_VERSION src/app.h
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/.pio/libdeps
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+
+      - name: Install PlatformIO + esptool
+        run: pip install -U platformio esptool
+
+      - name: Unit tests (PC)
+        run: |
+          pio pkg install -e led_controller
+          g++ -std=c++17 -I src -I .pio/libdeps/led_controller/ArduinoJson/src test/host/test_main.cpp \
+              src/logic.cpp src/hw_map.cpp src/config_json.cpp -o lctest
+          ./lctest
+
+      - name: Build
+        run: pio run -e led_controller
+
+      - name: Package
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          B=.pio/build/led_controller
+          mkdir -p dist
+          cp "$B/firmware.bin" "dist/led_controller-$VER.bin"
+          esptool --chip esp32c3 merge-bin -o "dist/led_controller-$VER-factory.bin" \
+            --flash-mode dio --flash-size 4MB \
+            0x0 "$B/bootloader.bin" \
+            0x8000 "$B/partitions.bin" \
+            0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+            0x10000 "$B/firmware.bin"
+          (cd dist && sha256sum *.bin > SHA256SUMS.txt)
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: led_controller-${{ steps.ver.outputs.version }}
+          path: firmware/dist/*
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/fw-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Firmware ${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          files: firmware/dist/*
+          body: |
+            ### Instalare
+            - **Placă deja cu acest firmware:** interfața web → **Sistem → Actualizare firmware** → `led_controller-${{ steps.ver.outputs.version }}.bin`. Configurația se păstrează.
+            - **Placă nouă (adaptor USB-serial pe J5, BOOT + EN):** `led_controller-${{ steps.ver.outputs.version }}-factory.bin` la adresa `0x0`, de exemplu cu
+              `esptool --chip esp32c3 write-flash 0x0 led_controller-${{ steps.ver.outputs.version }}-factory.bin`
+              sau din browser cu https://espressif.github.io/esptool-js/
