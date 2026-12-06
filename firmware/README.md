@@ -26,7 +26,7 @@ Placa are **două ieșiri**, iar din interfață alegi pe care o folosești:
 | Rețea | WiFi, DHCP sau IP fix. AP de configurare la prima pornire și când rețeaua lipsește 60 s. |
 | Home Assistant | MQTT discovery: o `light` pe fiecare ieșire, plus IP, uptime, semnal WiFi, ieșirile folosite și un buton Restart. |
 | Limbă | Interfața web în engleză (implicit) sau română, din **System → Language**. Numele entităților trimise în Home Assistant (diagnostic, Restart, efecte) urmează limba aleasă. |
-| Întreținere | Backup/restaurare, actualizare firmware din browser (OTA), parolă pe interfață, stare live, revenire la ultima stare (inclusiv culoarea) după pana de curent. |
+| Întreținere | Backup/restaurare, actualizare firmware direct din release-urile GitHub (cu verificare SHA-256) sau din browser (OTA), parolă pe interfață, stare live, revenire la ultima stare (inclusiv culoarea) după pana de curent. |
 | Release | Automat pe GitHub la fiecare tag `fw-v*`, cu `.bin` de actualizare și imagine completă pentru plăci noi. |
 
 ## Pornire rapidă
@@ -60,6 +60,7 @@ src/storage.cpp    LittleFS (/config.json) + NVS (stări)
 src/net.*          WiFi / AP de configurare + captive portal + mDNS
 src/mqtt.*         MQTT + Home Assistant discovery
 src/web.*          server web, API REST, WebSocket live, OTA
+src/ghupdate.*     actualizare din release-urile GitHub (caută / instalează)
 src/main.cpp       taskul I/O (10 ms) + bucla principală + LED de stare
 web/index.html     interfața (inclusă automat în firmware la compilare)
 test/host/         teste unitare pe PC

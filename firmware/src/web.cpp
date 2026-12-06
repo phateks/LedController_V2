@@ -6,6 +6,7 @@
 #include "net.h"
 #include "mqtt.h"
 #include "web_index.h"
+#include "ghupdate.h"
 
 namespace web {
 
@@ -328,6 +329,30 @@ void begin() {
     r->send(res);
   });
 
+  // Firmware update from the GitHub releases (check -> install latest)
+  server.on("/api/fw/status", HTTP_GET, [](AsyncWebServerRequest* r) {
+    if (!auth(r)) return;
+    JsonDocument doc;
+    gh::status(doc.to<JsonObject>());
+    sendJson(r, doc);
+  });
+  server.on("/api/fw/check", HTTP_POST, [](AsyncWebServerRequest* r) {
+    if (!auth(r)) return;
+    JsonDocument doc;
+    doc["ok"] = gh::check();
+    gh::status(doc["st"].to<JsonObject>());
+    sendJson(r, doc);
+  });
+  server.on("/api/fw/install", HTTP_POST, [](AsyncWebServerRequest* r) {
+    if (!auth(r)) return;
+    JsonDocument doc;
+    bool ok = gh::install(r->hasParam("force"));
+    doc["ok"] = ok;
+    if (!ok) doc["err"] = T("Nu pot porni actualizarea acum", "Cannot start the update now");
+    gh::status(doc["st"].to<JsonObject>());
+    sendJson(r, doc, ok ? 200 : 409);
+  });
+
   // Firmware update (.bin from PlatformIO: .pio/build/led_controller/firmware.bin)
   server.on(
       "/update", HTTP_POST,
@@ -350,6 +375,7 @@ void begin() {
             }
             if (!pw.empty() && !r->authenticate("admin", pw.c_str())) return;
           }
+          if (gh::busy() || Update.isRunning()) return;  // a GitHub update is running
           Serial.println("[ota] start");
           Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH);
         }

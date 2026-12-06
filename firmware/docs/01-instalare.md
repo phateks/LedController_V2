@@ -79,7 +79,8 @@ pio device monitor
 
 ## C. Actualizare prin rețea (OTA)
 
-1. **Din browser:** interfața plăcii → **Sistem → Actualizare firmware** → `led_controller-x.y.z.bin` din release sau `.pio/build/led_controller/firmware.bin` din compilarea ta. Placa repornește singură.
+1. **Direct de pe GitHub (cel mai simplu):** interfața plăcii → **Sistem → Actualizare firmware** → **Caută actualizare**. Dacă e un release mai nou, apare cu lista de modificări și butonul **Actualizează la x.y.z**. Placa descarcă singură `led_controller-x.y.z.bin` din release prin HTTPS, verifică SHA-256-ul publicat de GitHub, îl scrie și repornește. Dacă descărcarea se întrerupe sau amprenta nu se potrivește, rămâne firmware-ul vechi. Cu **Reinstalează** pui din nou ultimul release (și dintr-o versiune locală `-local` mai nouă). Placa trebuie să aibă acces la internet.
+1. **Din browser, manual:** aceeași secțiune → **Încarcă manual un fișier .bin** → `led_controller-x.y.z.bin` din release sau `.pio/build/led_controller/firmware.bin` din compilarea ta. Placa repornește singură.
 2. **Din PlatformIO:** `pio run -e led_controller_ota -t upload`. Dacă `ledcontroller.local` nu se rezolvă, ai alt nume de placă sau ai pus parolă pe interfață, modifică `upload_command` în `platformio.ini` (IP-ul plăcii, `-u admin:PAROLA`). Nu da commit cu parola.
 
 ---
