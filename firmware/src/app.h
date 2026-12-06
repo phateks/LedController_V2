@@ -7,7 +7,7 @@
 #include "config.h"
 #include "logic.h"
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.5.0-local"  // local builds only; the release workflow sets the version from the fw-v* tag
 
 // Command sent to the I/O task (from MQTT or the web UI)
 struct Cmd {
@@ -19,6 +19,8 @@ struct Cmd {
   Color color;
   bool hasMired;  // DEV on a CCT strip: mired is valid
   uint16_t mired;
+  bool hasSeq;    // DEV on a strip: change the sequential effect (saved in the config)
+  uint8_t seq;
   uint8_t out;    // RAW_OUT: output linear index (only for unbound outputs)
   float duty;     // RAW_OUT (PIX: white at this brightness)
 };
@@ -33,6 +35,7 @@ extern QueueHandle_t cmdQ;
 // Bits set by the I/O task, consumed by the main loop
 extern volatile uint32_t devDirty;   // bit i = device i changed
 extern volatile bool inDirty;        // some input changed
+extern volatile bool cfgSaveReq;     // config changed outside the web UI (effect from HA): save + tell the UI
 extern volatile uint32_t cfgGen;     // incremented on every config apply
 extern volatile bool rebootAt;       // reboot requested
 extern uint32_t rebootTime;

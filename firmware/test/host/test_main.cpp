@@ -168,6 +168,32 @@ int main() {
     q.e.command(0, 1, -1);
     q.step(100);
     CHECK(r1 > 0.6f && r1 < 0.8f && seqs[OUT_PIX].reveal > r1);
+    // effect changed at run time (from HA): applies from the next on / off, nothing blinks now
+    DevCfg h; h.id = "h"; h.type = DT_RGB; h.out = OUT_PIX; h.gamma = 1.0f; h.fadeMs = 0; h.seqMs = 1000;
+    Sim y({h});
+    y.e.command(0, 1, 1.0f);
+    CHECK(near(seqs[OUT_PIX].reveal, 1.0f) && outs[OUT_PIX] > 0.99f);
+    y.e.setSeq(0, SEQ_END);                // on + effect switched on: stays full
+    y.step(300);
+    CHECK(y.e.cfg(0).seq == SEQ_END && near(seqs[OUT_PIX].reveal, 1.0f) && outs[OUT_PIX] > 0.99f);
+    y.e.command(0, 0, -1);                 // next off uses it
+    y.step(500);
+    CHECK(seqs[OUT_PIX].mode == SEQ_END && seqs[OUT_PIX].reveal > 0.4f && seqs[OUT_PIX].reveal < 0.6f);
+    y.step(600);
+    CHECK(outs[OUT_PIX] == 0);
+    y.e.setSeq(0, SEQ_CENTER);             // off + new effect, then on in the same command (HA: effect + ON)
+    CHECK(outs[OUT_PIX] == 0);
+    y.e.command(0, 1, -1);
+    y.step(300);
+    CHECK(seqs[OUT_PIX].mode == SEQ_CENTER && seqs[OUT_PIX].reveal > 0.2f && seqs[OUT_PIX].reveal < 0.4f);
+    y.step(800);
+    y.e.setSeq(0, SEQ_NONE);               // effect off while on: whole strip, no change
+    CHECK(seqs[OUT_PIX].mode == SEQ_NONE && near(seqs[OUT_PIX].reveal, 1.0f) && outs[OUT_PIX] > 0.99f);
+    y.e.command(0, 0, -1);
+    CHECK(outs[OUT_PIX] == 0);             // no effect, no fade: off at once
+    y.e.setSeq(0, 9);                      // invalid: ignored
+    CHECK(y.e.cfg(0).seq == SEQ_NONE);
+
     // no effect: whole strip, reveal always 1
     DevCfg n; n.id = "n"; n.type = DT_RGB; n.out = OUT_PIX; n.fadeMs = 0;
     Sim z({n});

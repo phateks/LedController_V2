@@ -43,6 +43,7 @@ Stare, banda digitală: `{"state":"ON","color_mode":"rgb","brightness":204,"colo
 | `{"state":"ON","color":{"r":255,"g":0,"b":0}}` | Banda digitală pe roșu |
 | `{"color":{"r":0,"g":0,"b":255,"w":80}}` | Culoare + alb (SK6812), aprinde |
 | `{"state":"ON","color_temp":370}` | Banda alb cald + rece pe cald (370 mired ≈ 2700 K) |
+| `{"effect":"Secvențial de la început"}` | Schimbă efectul de aprindere/stingere (banda digitală); se salvează pe placă |
 | `{"state":"OFF"}` | Stinge (luminozitatea și culoarea se țin minte) |
 | `ON` / `OFF` / `TOGGLE` | Text simplu |
 
@@ -50,6 +51,10 @@ Stare, banda digitală: `{"state":"ON","color_mode":"rgb","brightness":204,"colo
 mosquitto_pub -h 192.168.0.197 -u mqtt -P parola -t ledcontroller/led_digital/set \
   -m '{"state":"ON","brightness":200,"color":{"r":255,"g":80,"b":0}}'
 ```
+
+## Efectul secvențial din Home Assistant
+
+Banda digitală are în HA câmpul **Efect**: *Fără efect*, *Secvențial de la început*, *Secvențial de la capăt*, *Secvențial din mijloc*, *Secvențial de la margini*. E același efect ca în editorul din interfața web. O alegere făcută din HA se **salvează în configurația plăcii** (rămâne după restart sau pană de curent), iar interfața web deschisă se actualizează singură. Cu lumina aprinsă, efectul nou se vede la următoarea stingere/aprindere; alegerea unui efect cu lumina stinsă o aprinde direct cu efectul ales. Durata efectului se setează din interfața web.
 
 ## Când HA repornește
 

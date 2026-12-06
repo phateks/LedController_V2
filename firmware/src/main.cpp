@@ -22,6 +22,7 @@ SemaphoreHandle_t mx;
 QueueHandle_t cmdQ;
 volatile uint32_t devDirty = 0;
 volatile bool inDirty = false;
+volatile bool cfgSaveReq = false;
 volatile uint32_t cfgGen = 1;
 volatile bool rebootAt = false;
 uint32_t rebootTime = 0;
@@ -101,6 +102,12 @@ static void ioTask(void*) {
       Cmd c;
       while (xQueueReceive(app::cmdQ, &c, 0) == pdTRUE) {
         if (c.kind == Cmd::DEV) {
+          if (c.hasSeq && c.dev >= 0 && c.dev < app::engine.count() && c.dev < (int)app::cfg.devs.size() &&
+              app::cfg.devs[c.dev].id == app::engine.cfg(c.dev).id && app::cfg.devs[c.dev].seq != c.seq) {
+            app::engine.setSeq(c.dev, c.seq);  // first: an "on" in the same command already uses it
+            app::cfg.devs[c.dev].seq = app::engine.cfg(c.dev).seq;
+            app::cfgSaveReq = true;
+          }
           app::engine.command(c.dev, c.on, c.level, c.hasColor ? &c.color : nullptr, c.hasMired ? (int)c.mired : -1);
         } else if (c.out < N_OUT && app::engine.deviceForOutput(c.out) < 0 &&
                    outputEnabled(c.out, app::cfg.out.sel)) {
@@ -252,6 +259,18 @@ void loop() {
     statesDirtyAt = now ? now : 1;
   }
   web::loop(now, changed);
+
+  // Effect chosen in Home Assistant: persist it like a change from the web UI
+  if (app::cfgSaveReq) {
+    app::cfgSaveReq = false;
+    Config copy;
+    {
+      app::Lock l;
+      copy = app::cfg;
+    }
+    Serial.printf("[cfg] saved after a change from HA: %s\n", app::saveConfig(copy) ? "ok" : "FAILED");
+    web::configChanged();
+  }
 
   if (statesDirtyAt && now - statesDirtyAt > 3000) {
     statesDirtyAt = 0;

@@ -403,7 +403,8 @@ function wsOpen(){ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://'
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
     if(m.t=='in'){const old=INS;INS=m.v;updInputs();if(learnCb&&old)for(let i=0;i<INS.length;i++)if(INS[i]=='1'&&learnBase[i]!='1'){const cb=learnCb;stopLearn();cb(HW.inputs[i]);break}if(learnCb)learnBase=INS}
     else if(m.t=='dev'){(m.d||[]).forEach(x=>{DEVST[x.id]={on:x.on,lv:x.lv,col:x.col,ct:x.ct};const i=(CFG.devices||[]).findIndex(d=>d.id==x.id);if(i>=0)updLiveDev(i,x.id)});if(m.out){OUT=m.out;updOutputs()}}
-    else if(m.t=='st'){ST=m;renderStatus()}}}
+    else if(m.t=='st'){ST=m;renderStatus()}
+    else if(m.t=='cfg'){if(!DIRTY&&!$('devModal').classList.contains('show'))loadCfg();else toast('Configurația a fost schimbată din Home Assistant; salvează sau renunță ca s-o vezi.')}}}
 
 // ---------------------------------------------------------------- learn
 function startLearn(cb,btn){stopLearn();learnCb=cb;learnBase=INS;learnBtn=btn;btn.classList.add('learn');btn.textContent='apasă butonul…'}

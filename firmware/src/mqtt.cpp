@@ -25,6 +25,16 @@ static bool pub(const std::string& topic, const String& payload, bool retain) {
   return cli_.publish(topic.c_str(), (const uint8_t*)payload.c_str(), payload.length(), retain);
 }
 
+// Sequential effect names shown in Home Assistant (index = SeqMode)
+static const char* const SEQ_NAMES[] = {"Fără efect", "Secvențial de la început", "Secvențial de la capăt",
+                                        "Secvențial din mijloc", "Secvențial de la margini"};
+static int seqFromName(const char* n) {
+  if (!n) return -1;
+  for (int i = 0; i <= SEQ_EDGES; ++i)
+    if (!strcmp(n, SEQ_NAMES[i])) return i;
+  return -1;
+}
+
 // --------------------------------------------------------------- discovery
 static void addDeviceBlock(JsonObject o, const Config& c) {
   JsonObject d = o["dev"].to<JsonObject>();
@@ -76,6 +86,11 @@ static void publishDiscovery() {
         doc["max_mirs"] = d.mirWarm;
       }
       if (dimmable(d.type)) doc["bri_scl"] = 255;
+      if (d.type == DT_RGB) {
+        doc["effect"] = true;  // no abbreviation exists for this key ("fx" is ignored by HA)
+        JsonArray fl = doc["fx_list"].to<JsonArray>();
+        for (const char* n : SEQ_NAMES) fl.add(n);
+      }
       emit("light", d.id, doc);
     } else {
       doc["pl_on"] = "ON";
@@ -155,6 +170,7 @@ void publishDevice(int i) {
   float lv;
   Color col;
   uint16_t mired;
+  uint8_t seq = SEQ_NONE;
   {
     app::Lock l;
     if (i < 0 || i >= app::engine.count()) return;
@@ -165,6 +181,7 @@ void publishDevice(int i) {
     rgbw = outRgbw(app::cfg.out);
     cct = c.cct;
     mired = app::engine.state(i).mired;
+    seq = c.seq <= SEQ_EDGES ? c.seq : SEQ_NONE;
     light = dim || c.haLight;
     on = app::engine.state(i).on;
     lv = app::engine.state(i).level;
@@ -175,6 +192,7 @@ void publishDevice(int i) {
     doc["state"] = on ? "ON" : "OFF";
     doc["color_mode"] = rgb ? (cct ? "color_temp" : rgbw ? "rgbw" : "rgb") : dim ? "brightness" : "onoff";
     if (dim) doc["brightness"] = (int)(lv * 255.0f + 0.5f);
+    if (rgb) doc["effect"] = SEQ_NAMES[seq];
     if (rgb && cct) {
       doc["color_temp"] = mired;
     } else if (rgb) {
@@ -270,6 +288,11 @@ static void onMessage(char* topic, uint8_t* payload, unsigned int len) {
       if (!k["g"].isNull()) c.color.g = constrain(k["g"].as<int>(), 0, 255);
       if (!k["b"].isNull()) c.color.b = constrain(k["b"].as<int>(), 0, 255);
       if (!k["w"].isNull()) c.color.w = constrain(k["w"].as<int>(), 0, 255);
+    }
+    int fx = seqFromName(doc["effect"].as<const char*>());
+    if ((rgb || cct) && fx >= 0) {
+      c.hasSeq = true;
+      c.seq = (uint8_t)fx;
     }
     if (cct && !doc["color_temp"].isNull()) {
       c.hasMired = true;

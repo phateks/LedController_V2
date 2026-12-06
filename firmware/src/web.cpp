@@ -190,6 +190,8 @@ static void sendStatus() {
   ws.textAll(s);
 }
 
+void configChanged() { ws.textAll("{\"t\":\"cfg\"}"); }
+
 void loop(uint32_t now, uint32_t changed) {
   if (now - lastClean_ > 1000) {
     lastClean_ = now;

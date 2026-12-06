@@ -264,6 +264,18 @@ void Engine::command(int d, int on, float level, const Color* color, int mired) 
   apply(d);
 }
 
+void Engine::setSeq(int d, uint8_t mode) {
+  if (d < 0 || d >= (int)cfg_.size() || cfg_[d].type != DT_RGB || mode > SEQ_EDGES) return;
+  cfg_[d].seq = mode;
+  Fx& f = fx_[d];
+  // The strip keeps what it shows now: full when on, empty when off
+  f.shown = st_[d].on;
+  f.rev = st_[d].on ? 1.0f : 0.0f;
+  if (!st_[d].on && seqOn(cfg_[d])) f.lv = 0;
+  output(d);
+  if (chFn_) chFn_(d, ctx_);
+}
+
 void Engine::setState(int d, const DevState& s) {
   if (d < 0 || d >= (int)cfg_.size()) return;
   st_[d] = s;

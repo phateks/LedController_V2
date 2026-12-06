@@ -92,6 +92,8 @@ class Engine {
   // mired: CCT strip colour temperature, <0 keep
   void command(int dev, int on, float level, const Color* color = nullptr, int mired = -1);
   void setState(int dev, const DevState& s);  // restore without side effects on inputs
+  // Change the sequential effect of a strip without reconfiguring (no blink); applies from the next on / off
+  void setSeq(int dev, uint8_t mode);
 
   int count() const { return (int)cfg_.size(); }
   const DevCfg& cfg(int i) const { return cfg_[i]; }
