@@ -74,7 +74,6 @@ static void checkTask(void*) {
   cli.setCACertBundle(crt_bundle_start, crt_bundle_end - crt_bundle_start);
   cli.setTimeout(15);
   HTTPClient http;
-  http.useHTTP10(true);  // no chunked encoding: the JSON is parsed straight from the stream
   http.setTimeout(15000);
   bool ok = http.begin(cli, "https://api.github.com/repos/" GH_REPO "/releases/latest");
   if (ok) {
@@ -100,11 +99,22 @@ static void checkTask(void*) {
   fa["size"] = true;
   fa["digest"] = true;
   fa["browser_download_url"] = true;
-  JsonDocument doc;
-  DeserializationError de = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
+  // Read the whole answer first (~10 kB): getString() handles chunked encoding and slow
+  // WiFi; parsing straight from the TLS stream stopped early on a weak signal.
+  int len = http.getSize();
+  if (len > 65536) {
+    fail(T("Răspuns GitHub prea mare", "GitHub answer too large"));
+    http.end();
+    vTaskDelete(nullptr);
+    return;
+  }
+  String body = http.getString();
   http.end();
+  JsonDocument doc;
+  DeserializationError de = deserializeJson(doc, body, DeserializationOption::Filter(filter));
   if (de) {
-    fail(std::string(T("Răspuns GitHub invalid: ", "Invalid GitHub answer: ")) + de.c_str());
+    fail(std::string(T("Răspuns GitHub invalid: ", "Invalid GitHub answer: ")) + de.c_str() + " (" +
+         std::to_string(body.length()) + "/" + std::to_string(len) + " B)");
     vTaskDelete(nullptr);
     return;
   }
