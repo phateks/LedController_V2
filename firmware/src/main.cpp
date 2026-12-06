@@ -63,12 +63,13 @@ bool applyConfigJson(JsonVariantConst j, std::string& err, bool& needReboot) {
   needReboot = !netEqual(old.net, n.net) || old.sys.host != n.sys.host || old.sys.admin != n.sys.admin ||
                (net::setupMode() && n.net.configured());
   if (!saveConfig(n)) {
-    err = "Nu pot salva configurația în flash";
+    err = T("Nu pot salva configurația în flash", "Cannot save the configuration to flash");
     return false;
   }
   {
     Lock l;
     cfg = n;
+    g_lang = n.sys.lang;
     for (int o = 0; o < N_OUT; ++o) rawDuty[o] = 0;
     if (old.out.sel != n.out.sel || old.out.leds != n.out.leds || old.out.chip != n.out.chip ||
         old.out.order != n.out.order)
@@ -219,6 +220,7 @@ void setup() {
     Serial.println("[cfg] no config, using defaults (MOS dimmer + digital strip, IN1 up / IN2 down)");
     app::cfg.devs = defaultDevices(app::cfg.out.sel);
   }
+  g_lang = app::cfg.sys.lang;
 
   hal::begin(app::cfg.sys.pwmFreq, app::cfg.out);
   app::engine.setCallbacks(onOut, onChange, nullptr);

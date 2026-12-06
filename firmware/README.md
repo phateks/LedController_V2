@@ -25,6 +25,7 @@ Placa are **două ieșiri**, iar din interfață alegi pe care o folosești:
 | Butoane | 2 intrări pe J1. Apăsare scurtă = aprinde/stinge, apăsare lungă = dimming. Dimmer cu 2 butoane sau cu 1 buton. Butonul **Învață** recunoaște singur butonul apăsat. |
 | Rețea | WiFi, DHCP sau IP fix. AP de configurare la prima pornire și când rețeaua lipsește 60 s. |
 | Home Assistant | MQTT discovery: o `light` pe fiecare ieșire, plus IP, uptime, semnal WiFi, ieșirile folosite și un buton Restart. |
+| Limbă | Interfața web în engleză (implicit) sau română, din **System → Language**. Numele entităților trimise în Home Assistant (diagnostic, Restart, efecte) urmează limba aleasă. |
 | Întreținere | Backup/restaurare, actualizare firmware din browser (OTA), parolă pe interfață, stare live, revenire la ultima stare (inclusiv culoarea) după pana de curent. |
 | Release | Automat pe GitHub la fiecare tag `fw-v*`, cu `.bin` de actualizare și imagine completă pentru plăci noi. |
 

@@ -15,7 +15,7 @@ static std::string sig_;          // connection settings signature
 static uint32_t seenGen_ = 0xFFFFFFFF;
 static uint32_t lastTry_ = 0;
 static bool needDiscovery_ = true;
-static const char* state_ = "oprit";
+static const char* state_ = "off";  // code, translated by the web UI
 
 static std::string availT() { return mc_.base + "/status"; }
 static std::string stateT(const std::string& id) { return mc_.base + "/" + id + "/state"; }
@@ -26,12 +26,17 @@ static bool pub(const std::string& topic, const String& payload, bool retain) {
 }
 
 // Sequential effect names shown in Home Assistant (index = SeqMode)
-static const char* const SEQ_NAMES[] = {"Fără efect", "Secvențial de la început", "Secvențial de la capăt",
-                                        "Secvențial din mijloc", "Secvențial de la margini"};
+// Sequential effect names shown in Home Assistant, in the UI language (index = SeqMode).
+// Commands are accepted in both languages, so automations keep working after a language change.
+static const char* const SEQ_RO[] = {"Fără efect", "Secvențial de la început", "Secvențial de la capăt",
+                                     "Secvențial din mijloc", "Secvențial de la margini"};
+static const char* const SEQ_EN[] = {"No effect", "Sequential from start", "Sequential from end",
+                                     "Sequential from the middle", "Sequential from the ends"};
+static const char* seqName(uint8_t i) { return g_lang == LANG_RO ? SEQ_RO[i] : SEQ_EN[i]; }
 static int seqFromName(const char* n) {
   if (!n) return -1;
   for (int i = 0; i <= SEQ_EDGES; ++i)
-    if (!strcmp(n, SEQ_NAMES[i])) return i;
+    if (!strcmp(n, SEQ_RO[i]) || !strcmp(n, SEQ_EN[i])) return i;
   return -1;
 }
 
@@ -89,7 +94,7 @@ static void publishDiscovery() {
       if (d.type == DT_RGB) {
         doc["effect"] = true;  // no abbreviation exists for this key ("fx" is ignored by HA)
         JsonArray fl = doc["fx_list"].to<JsonArray>();
-        for (const char* n : SEQ_NAMES) fl.add(n);
+        for (uint8_t k = 0; k <= SEQ_EDGES; ++k) fl.add(seqName(k));
       }
       emit("light", d.id, doc);
     } else {
@@ -114,8 +119,8 @@ static void publishDiscovery() {
     const D diags[] = {
         {"ip", "IP", "{{ value_json.ip }}", nullptr, nullptr, "mdi:ip-network"},
         {"uptime", "Uptime", "{{ value_json.up }}", "s", "duration", nullptr},
-        {"rssi", "Semnal WiFi", "{{ value_json.rssi }}", "dBm", "signal_strength", nullptr},
-        {"outputs", "Ieșiri folosite", "{{ value_json.outputs }}", nullptr, nullptr, "mdi:led-strip-variant"},
+        {"rssi", T("Semnal WiFi", "WiFi signal"), "{{ value_json.rssi }}", "dBm", "signal_strength", nullptr},
+        {"outputs", T("Ieșiri folosite", "Outputs in use"), "{{ value_json.outputs }}", nullptr, nullptr, "mdi:led-strip-variant"},
     };
     for (const D& g : diags) {
       JsonDocument doc;
@@ -131,7 +136,7 @@ static void publishDiscovery() {
       emit("sensor", std::string("diag_") + g.id, doc);
     }
     JsonDocument b;
-    b["name"] = "Restart";
+    b["name"] = T("Repornire", "Restart");
     b["uniq_id"] = uid + "_restart";
     b["cmd_t"] = mc_.base + "/cmd";
     b["pl_prs"] = "restart";
@@ -192,7 +197,7 @@ void publishDevice(int i) {
     doc["state"] = on ? "ON" : "OFF";
     doc["color_mode"] = rgb ? (cct ? "color_temp" : rgbw ? "rgbw" : "rgb") : dim ? "brightness" : "onoff";
     if (dim) doc["brightness"] = (int)(lv * 255.0f + 0.5f);
-    if (rgb) doc["effect"] = SEQ_NAMES[seq];
+    if (rgb) doc["effect"] = seqName(seq);
     if (rgb && cct) {
       doc["color_temp"] = mired;
     } else if (rgb) {
@@ -221,7 +226,7 @@ static void publishDiag() {
     app::Lock l;
     sel = app::cfg.out.sel;
   }
-  doc["outputs"] = sel == SEL_MOS ? "MOSFET" : sel == SEL_PIX ? "digitală" : "ambele";
+  doc["outputs"] = sel == SEL_MOS ? "MOSFET" : sel == SEL_PIX ? T("digitală", "digital") : T("ambele", "both");
   doc["heap"] = ESP.getFreeHeap();
   String s;
   serializeJson(doc, s);
@@ -341,11 +346,11 @@ void loop(uint32_t now) {
     needDiscovery_ = true;
   }
 
-  if (!mc_.enabled) { state_ = "dezactivat"; return; }
-  if (!net::connected()) { state_ = "fără rețea"; return; }
+  if (!mc_.enabled) { state_ = "disabled"; return; }
+  if (!net::connected()) { state_ = "no network"; return; }
 
   if (!cli_.connected()) {
-    state_ = "deconectat";
+    state_ = "disconnected";
     if (lastTry_ && now - lastTry_ < 5000) return;
     lastTry_ = now;
     cli_.setServer(mc_.host.c_str(), mc_.port);
@@ -364,7 +369,7 @@ void loop(uint32_t now) {
     cli_.subscribe((mc_.base + "/cmd").c_str());
     needDiscovery_ = true;
   }
-  state_ = "conectat";
+  state_ = "connected";
   if (needDiscovery_) {
     needDiscovery_ = false;
     publishDiscovery();

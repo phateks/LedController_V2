@@ -262,14 +262,14 @@ void begin() {
         JsonDocument res;
         if (!r->_tempObject) {
           res["ok"] = false;
-          res["err"] = "Corp cerere lipsă sau prea mare";
+          res["err"] = T("Corp cerere lipsă sau prea mare", "Request body missing or too large");
           sendJson(r, res, 400);
           return;
         }
         JsonDocument doc;
         if (deserializeJson(doc, (const char*)r->_tempObject)) {
           res["ok"] = false;
-          res["err"] = "JSON invalid";
+          res["err"] = T("JSON invalid", "Invalid JSON");
           sendJson(r, res, 400);
           return;
         }

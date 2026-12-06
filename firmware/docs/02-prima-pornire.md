@@ -30,6 +30,10 @@ Placa e doar pe WiFi. Dacă o pui pe SSID-ul de IoT, broker-ul MQTT trebuie să 
 
 În tabul **MQTT**: activează, pune broker-ul (de obicei IP-ul Home Assistant, cu Mosquitto), utilizatorul și parola, **Salvează MQTT**. Nu e nevoie de repornire. Detalii în [04 – Home Assistant și MQTT](04-home-assistant-mqtt.md).
 
+## Limba
+
+Interfața pornește în **engleză**. Din **System → Language** alegi **Română**; setarea se salvează pe placă. Limba se aplică și numelor pe care placa le trimite în Home Assistant (senzorii de diagnostic, butonul Restart, numele efectelor). Automatizările care trimit efecte merg cu numele în oricare dintre cele două limbi.
+
 ## 5. Parolă pe interfață (opțional)
 
 **Sistem → Parolă interfață**, utilizator `admin`. Se cere la interfață, la API și la actualizarea firmware-ului. În modul AP interfața e deschisă, ca să nu rămâi blocat dacă uiți parola.

@@ -43,6 +43,7 @@ static bool parse(const char* json, Config& c, std::string& err, const Config& d
 }
 
 int main() {
+  g_lang = LANG_RO;  // the validation tests below look for Romanian words; English is checked separately
   // ---- hw map
   CHECK(I("IN1") == 0 && I("in2") == 1 && I("IN3") == IN_NONE && I("IN0") == IN_NONE);
   CHECK(O("MOS") == OUT_MOS && O("pix") == OUT_PIX && O("CH1") == OUT_NONE && O("MOS1") == OUT_NONE);
@@ -318,6 +319,25 @@ int main() {
     Config back;
     CHECK(configFromJson(out.as<JsonVariantConst>(), def, back, err));
     CHECK(back.mqtt.pass == "secret" && back.devs.size() == 2 && back.devs[1].type == DT_RGB && back.out.order == "GRBW");
+  }
+
+  // ---- language: errors and default names follow sys.lang; the setting round-trips
+  {
+    Config c, def;
+    std::string err;
+    g_lang = LANG_EN;
+    CHECK(!parse(R"({"outputs":{"use":"mos"},"devices":[{"id":"a","out":"PIX"}]})", c, err) && err.find("disabled") != std::string::npos);
+    CHECK(defaultDevices(SEL_BOTH)[0].name == "Classic LED");
+    g_lang = LANG_RO;
+    CHECK(!parse(R"({"outputs":{"use":"mos"},"devices":[{"id":"a","out":"PIX"}]})", c, err) && err.find("dezactivat") != std::string::npos);
+    CHECK(defaultDevices(SEL_BOTH)[0].name == "LED clasic");
+    CHECK(def.sys.lang == LANG_EN);                       // new boards: English
+    CHECK(parse(R"({"sys":{"lang":"ro"}})", c, err) && c.sys.lang == LANG_RO);
+    CHECK(parse(R"({"sys":{"lang":"xx"}})", c, err) && c.sys.lang == LANG_EN);
+    c.sys.lang = LANG_RO;
+    JsonDocument j;
+    configToJson(c, j.to<JsonObject>(), true);
+    CHECK(j["sys"]["lang"] == "ro");
   }
 
   printf(fails ? "%d FAILED\n" : "all tests passed\n", fails);

@@ -1,4 +1,6 @@
 #include "config.h"
+
+uint8_t g_lang = LANG_EN;
 #include <algorithm>
 #include <set>
 #include <stdio.h>
@@ -24,14 +26,14 @@ static bool parseInputs(JsonVariantConst arr, std::vector<uint8_t>& out, const s
                         std::string& err) {
   out.clear();
   if (arr.isNull()) return true;
-  if (!arr.is<JsonArrayConst>()) { err = dev + ": lista de intrări e invalidă"; return false; }
+  if (!arr.is<JsonArrayConst>()) { err = dev + T(": lista de intrări e invalidă", ": invalid input list"); return false; }
   for (JsonVariantConst v : arr.as<JsonArrayConst>()) {
     std::string s = str(v);
     uint8_t x = parseInput(s.c_str());
-    if (x == IN_NONE) { err = dev + ": intrare necunoscută '" + s + "'"; return false; }
+    if (x == IN_NONE) { err = dev + T(": intrare necunoscută '", ": unknown input '") + s + "'"; return false; }
     for (uint8_t e : out)
-      if (e == x) { err = dev + ": intrarea " + s + " apare de două ori"; return false; }
-    if (out.size() >= N_IN) { err = dev + ": prea multe intrări"; return false; }
+      if (e == x) { err = dev + T(": intrarea ", ": input ") + s + T(" apare de două ori", " is listed twice"); return false; }
+    if (out.size() >= N_IN) { err = dev + T(": prea multe intrări", ": too many inputs"); return false; }
     out.push_back(x);
   }
   return true;
@@ -42,7 +44,7 @@ std::vector<DevCfg> defaultDevices(uint8_t sel) {
   if (sel & SEL_MOS) {
     DevCfg d;
     d.id = "led_clasic";
-    d.name = "LED clasic";
+    d.name = T("LED clasic", "Classic LED");
     d.type = DT_DIMMER;
     d.out = OUT_MOS;
     d.inA = {0};
@@ -52,7 +54,7 @@ std::vector<DevCfg> defaultDevices(uint8_t sel) {
   if (sel & SEL_PIX) {
     DevCfg d;
     d.id = "led_digital";
-    d.name = "LED digital";
+    d.name = T("LED digital", "Digital LED");
     d.type = DT_RGB;
     d.out = OUT_PIX;
     d.inA = {0};
@@ -97,7 +99,7 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
     if (!n["dns"].isNull()) c.net.dns = str(n["dns"]);
     // empty SSID is allowed: the board simply stays in setup (AP) mode
     if (!c.net.dhcp && (c.net.ip.empty() || c.net.gw.empty() || c.net.mask.empty())) {
-      err = "Pentru IP fix completează IP, gateway și mască";
+      err = T("Pentru IP fix completează IP, gateway și mască", "For a static IP fill in IP, gateway and netmask");
       return false;
     }
   }
@@ -112,7 +114,7 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
     if (m["pass"].is<const char*>()) c.mqtt.pass = str(m["pass"]);
     if (!m["base"].isNull()) c.mqtt.base = str(m["base"]);
     if (!m["disc"].isNull()) c.mqtt.disc = str(m["disc"]);
-    if (c.mqtt.enabled && c.mqtt.host.empty()) { err = "Lipsește adresa broker-ului MQTT"; return false; }
+    if (c.mqtt.enabled && c.mqtt.host.empty()) { err = T("Lipsește adresa broker-ului MQTT", "The MQTT broker address is missing"); return false; }
     if (c.mqtt.base.empty()) c.mqtt.base = "ledcontroller";
     if (c.mqtt.disc.empty()) c.mqtt.disc = "homeassistant";
   }
@@ -123,6 +125,7 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
     if (!s["name"].isNull()) c.sys.name = str(s["name"]);
     if (!s["host"].isNull()) c.sys.host = str(s["host"]);
     if (s["admin"].is<const char*>()) c.sys.admin = str(s["admin"]);
+    if (!s["lang"].isNull()) c.sys.lang = str(s["lang"]) == "ro" ? LANG_RO : LANG_EN;
     if (!s["pwmFreq"].isNull()) c.sys.pwmFreq = clampv<int>(s["pwmFreq"].as<int>(), 100, 20000);
     if (!s["led"].isNull()) c.sys.statusLed = s["led"].as<bool>();
     if (!s["txLed"].isNull()) c.sys.txLed = s["txLed"].as<bool>();
@@ -138,37 +141,37 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       if (u == "mos") c.out.sel = SEL_MOS;
       else if (u == "pix") c.out.sel = SEL_PIX;
       else if (u == "both") c.out.sel = SEL_BOTH;
-      else { err = "Selecție ieșiri necunoscută '" + u + "'"; return false; }
+      else { err = T("Selecție ieșiri necunoscută '", "Unknown output selection '") + u + "'"; return false; }
     }
     if (!ou["leds"].isNull()) c.out.leds = clampv<int>(ou["leds"].as<int>(), 1, MAX_LEDS);
     if (!ou["chip"].isNull()) {
       std::string ch = str(ou["chip"]);
-      if (!parseChip(ch, c.out.chip)) { err = "Tip cip necunoscut '" + ch + "'"; return false; }
+      if (!parseChip(ch, c.out.chip)) { err = T("Tip cip necunoscut '", "Unknown chip type '") + ch + "'"; return false; }
     }
     if (!ou["type"].isNull()) {
       std::string t = str(ou["type"]);
       if (t == "rgb") c.out.type = STRIP_RGB;
       else if (t == "cct") c.out.type = STRIP_CCT;
-      else { err = "Tip LED-uri necunoscut '" + t + "'"; return false; }
+      else { err = T("Tip LED-uri necunoscut '", "Unknown LED type '") + t + "'"; return false; }
     }
     if (!ou["warmK"].isNull()) c.out.warmK = clampv<int>(ou["warmK"].as<int>(), 1500, 4500);
     if (!ou["coldK"].isNull()) c.out.coldK = clampv<int>(ou["coldK"].as<int>(), 4000, 10000);
-    if (c.out.coldK <= c.out.warmK) { err = "Temperatura LED-ului rece trebuie să fie mai mare decât a celui cald"; return false; }
+    if (c.out.coldK <= c.out.warmK) { err = T("Temperatura LED-ului rece trebuie să fie mai mare decât a celui cald", "The cold LED temperature must be higher than the warm one"); return false; }
     if (!ou["order"].isNull()) c.out.order = str(ou["order"]);
     for (char& ch : c.out.order) ch = (char)toupper((unsigned char)ch);
   }
   if (!ou.isNull() && c.out.type == STRIP_CCT) {
-    if (chipRgbw(c.out.chip)) { err = "SK6812 e RGBW: pentru alb cald + rece alege WS2811 / WS2812"; return false; }
+    if (chipRgbw(c.out.chip)) { err = T("SK6812 e RGBW: pentru alb cald + rece alege WS2811 / WS2812", "SK6812 is RGBW: for warm + cold white choose WS2811 / WS2812"); return false; }
     std::string o = c.out.order;
     std::sort(o.begin(), o.end());
-    if (o != "CWX") { err = "Ordine canale invalidă '" + c.out.order + "' (ex. WCX: cald, rece, liber)"; return false; }
+    if (o != "CWX") { err = T("Ordine canale invalidă '", "Invalid channel order '") + c.out.order + T("' (ex. WCX: cald, rece, liber)", "' (e.g. WCX: warm, cold, unused)"); return false; }
   } else if (!ou.isNull()) {
     bool rgbw = chipRgbw(c.out.chip);
     if (rgbw && c.out.order.size() == 3) c.out.order += "W";        // switched RGB -> RGBW chip
     if (!rgbw && c.out.order.size() == 4 && c.out.order.find('W') != std::string::npos)
       c.out.order.erase(c.out.order.find('W'), 1);
     if (!validOrder(c.out.order, rgbw)) {
-      err = std::string("Ordine culori invalidă '") + c.out.order + "' (ex. " + (rgbw ? "GRBW" : "GRB") + ")";
+      err = std::string(T("Ordine culori invalidă '", "Invalid colour order '")) + c.out.order + T("' (ex. ", "' (e.g. ") + (rgbw ? "GRBW" : "GRB") + ")";
       return false;
     }
   }
@@ -183,15 +186,15 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       DevCfg dc;
       dc.id = str(d["id"]);
       dc.name = str(d["name"], dc.id);
-      if (!validId(dc.id)) { err = "ID invalid '" + dc.id + "' (doar a-z, 0-9, _)"; return false; }
-      if (!ids.insert(dc.id).second) { err = "ID duplicat: " + dc.id; return false; }
+      if (!validId(dc.id)) { err = T("ID invalid '", "Invalid ID '") + dc.id + T("' (doar a-z, 0-9, _)", "' (only a-z, 0-9, _)"); return false; }
+      if (!ids.insert(dc.id).second) { err = T("ID duplicat: ", "Duplicate ID: ") + dc.id; return false; }
       std::string o = str(d["out"]);
       dc.out = parseOutput(o.c_str());
-      if (dc.out == OUT_NONE) { err = dc.id + ": ieșire necunoscută '" + o + "'"; return false; }
-      if (used[dc.out]) { err = "Ieșirea " + o + " e folosită de două dispozitive"; return false; }
+      if (dc.out == OUT_NONE) { err = dc.id + T(": ieșire necunoscută '", ": unknown output '") + o + "'"; return false; }
+      if (used[dc.out]) { err = T("Ieșirea ", "Output ") + o + T(" e folosită de două dispozitive", " is used by two devices"); return false; }
       used[dc.out] = true;
       if (!outputEnabled(dc.out, c.out.sel)) {
-        err = dc.id + ": ieșirea " + o + " e dezactivată (vezi „Ieșiri folosite”)";
+        err = dc.id + T(": ieșirea ", ": output ") + o + T(" e dezactivată (vezi „Ieșiri folosite”)", " is disabled (see \"Outputs in use\")");
         return false;
       }
 
@@ -199,32 +202,32 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       if (type == "switch") dc.type = DT_SWITCH;
       else if (type == "dimmer") dc.type = DT_DIMMER;
       else if (type == "rgb") dc.type = DT_RGB;
-      else { err = dc.id + ": tip necunoscut '" + type + "'"; return false; }
+      else { err = dc.id + T(": tip necunoscut '", ": unknown type '") + type + "'"; return false; }
       if ((dc.type == DT_RGB) != (dc.out == OUT_PIX)) {
-        err = dc.id + (dc.out == OUT_PIX ? ": ieșirea digitală (PIX) merge doar ca bandă RGB"
-                                         : ": tipul RGB merge doar pe ieșirea digitală (PIX)");
+        err = dc.id + (dc.out == OUT_PIX ? T(": ieșirea digitală (PIX) merge doar ca bandă RGB", ": the digital output (PIX) only works as a strip")
+                                         : T(": tipul RGB merge doar pe ieșirea digitală (PIX)", ": the strip type only works on the digital output (PIX)"));
         return false;
       }
 
       if (!parseInputs(d["in"], dc.inA, dc.id, err)) return false;
       if (!parseInputs(d["in2"], dc.inB, dc.id, err)) return false;
-      if (dc.type == DT_SWITCH && !dc.inB.empty()) { err = dc.id + ": comutatorul nu are butoane 'jos'"; return false; }
+      if (dc.type == DT_SWITCH && !dc.inB.empty()) { err = dc.id + T(": comutatorul nu are butoane 'jos'", ": a switch has no 'down' buttons"); return false; }
       for (uint8_t a : dc.inA)
         for (uint8_t b : dc.inB)
-          if (a == b) { err = dc.id + ": aceeași intrare e și sus și jos"; return false; }
+          if (a == b) { err = dc.id + T(": aceeași intrare e și sus și jos", ": the same input is both up and down"); return false; }
 
       std::string mode = str(d["mode"], "push");
       if (mode == "push") dc.mode = SW_PUSH;
       else if (mode == "latch") dc.mode = SW_LATCH;
       else if (mode == "follow") dc.mode = SW_FOLLOW;
-      else { err = dc.id + ": mod necunoscut '" + mode + "'"; return false; }
+      else { err = dc.id + T(": mod necunoscut '", ": unknown mode '") + mode + "'"; return false; }
       dc.haLight = str(d["ha"], "light") != "switch";
       dc.stepPct = clampv<int>(d["step"] | 5, 1, 50);
       dc.tickMs = clampv<int>(d["tick"] | 100, 20, 2000);
       dc.longMs = clampv<int>(d["long"] | 400, 150, 3000);
       dc.minPct = clampv<int>(d["min"] | 0, 0, 99);
       dc.maxPct = clampv<int>(d["max"] | 100, 1, 100);
-      if (dc.maxPct <= dc.minPct) { err = dc.id + ": max trebuie să fie mai mare decât min"; return false; }
+      if (dc.maxPct <= dc.minPct) { err = dc.id + T(": max trebuie să fie mai mare decât min", ": max must be greater than min"); return false; }
       dc.gamma = clampv<float>(d["gamma"] | 2.0f, 0.3f, 4.0f);
       dc.fadeMs = clampv<int>(d["fade"] | 1000, 0, 10000);
       if (dc.type == DT_RGB) {
@@ -234,7 +237,7 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
         else if (sq == "end") dc.seq = SEQ_END;
         else if (sq == "center") dc.seq = SEQ_CENTER;
         else if (sq == "edges") dc.seq = SEQ_EDGES;
-        else { err = dc.id + ": efect secvențial necunoscut '" + sq + "'"; return false; }
+        else { err = dc.id + T(": efect secvențial necunoscut '", ": unknown sequential effect '") + sq + "'"; return false; }
         dc.seqMs = clampv<int>(d["seqMs"] | 700, 50, 10000);
       }
       if (dc.type == DT_RGB) dc.minPct = 0;  // pixels have their own resolution, no offset needed
@@ -253,7 +256,7 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
   char nb[8];
   for (const DevCfg& d : c.devs)
     if (!outputEnabled(d.out, c.out.sel)) {
-      err = d.name + ": ieșirea " + outputName(d.out, nb, sizeof nb) + " e dezactivată (vezi „Ieșiri folosite”)";
+      err = d.name + T(": ieșirea ", ": output ") + outputName(d.out, nb, sizeof nb) + T(" e dezactivată (vezi „Ieșiri folosite”)", " is disabled (see \"Outputs in use\")");
       return false;
     }
   return true;
@@ -291,6 +294,7 @@ void configToJson(const Config& c, JsonObject j, bool redact) {
   s["name"] = c.sys.name;
   s["host"] = c.sys.host;
   putSecret(s, "admin", c.sys.admin, redact);
+  s["lang"] = c.sys.lang == LANG_RO ? "ro" : "en";
   s["pwmFreq"] = c.sys.pwmFreq;
   s["led"] = c.sys.statusLed;
   s["txLed"] = c.sys.txLed;

@@ -21,7 +21,13 @@ struct MqttCfg {
   std::string disc = "homeassistant";    // HA discovery prefix
 };
 
+// Language of everything the user reads: web UI, validation errors, Home Assistant entity names
+enum Lang : uint8_t { LANG_EN = 0, LANG_RO = 1 };
+extern uint8_t g_lang;  // current language (set from sys.lang)
+inline const char* T(const char* ro, const char* en) { return g_lang == LANG_RO ? ro : en; }
+
 struct SysCfg {
+  uint8_t lang = LANG_EN;
   std::string name = "LED Controller";
   std::string host = "ledcontroller";    // mDNS host name -> ledcontroller.local
   std::string admin;                     // web UI password (user "admin"), empty = none
