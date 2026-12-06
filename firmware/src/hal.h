@@ -18,7 +18,7 @@ uint16_t pixCount();
 void poll(uint32_t now);
 const bool* inputs();               // N_IN debounced states, true = active (pressed)
 // Set an output. MOS: duty 0..1. PIX: brightness 0..1 applied to color. Buffered, written by flush().
-void setOutput(uint8_t out, float duty, const Color& c);
+void setOutput(uint8_t out, float duty, const Color& c, const PixOut& p = PixOut());
 void flush(uint32_t now);
 void statusLed(bool on);
 

@@ -33,13 +33,20 @@ struct SysCfg {
 // Addressable LED chip families (timing + colour channels)
 enum Chip : uint8_t { CHIP_WS2812 = 0, CHIP_WS2811 = 1, CHIP_WS2811_400 = 2, CHIP_SK6812 = 3 };
 inline bool chipRgbw(Chip c) { return c == CHIP_SK6812; }
+// What kind of LEDs the digital strip has: colour (RGB / RGBW, by chip) or warm + cold white (CCT)
+enum StripType : uint8_t { STRIP_RGB = 0, STRIP_CCT = 1 };
 
 struct OutCfg {
   uint8_t sel = SEL_BOTH;        // which outputs are used (OutSel)
   uint16_t leds = 60;            // digital strip: number of pixels (WS2811 12 V: 1 pixel = 3 LEDs)
   Chip chip = CHIP_WS2811;
-  std::string order = "GRB";     // byte order on the wire (RGB permutation, + W for RGBW chips)
+  std::string order = "GRB";     // byte order on the wire (RGB permutation, + W for RGBW chips;
+                                 // CCT: permutation of W = warm, C = cold, X = unused channel)
+  uint8_t type = STRIP_RGB;
+  uint16_t warmK = 2700;         // CCT: colour temperature of the warm and the cold LEDs
+  uint16_t coldK = 6500;
 };
+inline bool outRgbw(const OutCfg& o) { return o.type == STRIP_RGB && chipRgbw(o.chip); }
 constexpr uint16_t MAX_LEDS = 1000;    // 1000 x 30 us = 30 ms per frame, 3-4 kB RAM
 
 struct Config {

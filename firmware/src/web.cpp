@@ -111,6 +111,10 @@ static void handleWsMsg(const char* msg) {
       cmd.color.b = k[2] | 0;
       cmd.color.w = k[3] | 0;
     }
+    if (!doc["ct"].isNull()) {
+      cmd.hasMired = true;
+      cmd.mired = constrain(doc["ct"].as<int>(), 50, 1000);
+    }
     app::sendCmd(cmd);
   } else if (!strcmp(c, "out")) {
     cmd.kind = Cmd::RAW_OUT;
@@ -167,6 +171,7 @@ static void sendDevices(uint32_t mask, bool all) {
         const Color& k = app::engine.state(i).color;
         JsonArray ca = x["col"].to<JsonArray>();
         ca.add(k.r); ca.add(k.g); ca.add(k.b); ca.add(k.w);
+        if (app::engine.cfg(i).cct) x["ct"] = app::engine.state(i).mired;
       }
     }
     for (uint8_t k = 0; k < N_OUT; ++k) o.add(app::outputDuty(k));

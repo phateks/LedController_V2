@@ -28,7 +28,11 @@ Când schimbi selecția:
 | **Tip cip** | WS2811 (12/24 V, cel din configurația veche ESPHome), WS2812/WS2812B (5 V), WS2811 lent (400 kHz, benzi vechi), SK6812 RGBW (are și canal alb). |
 | **Ordine culori** | Ordinea în care banda așteaptă culorile. Cele mai multe sunt GRB. Test: alege roșu din tabul Stare; dacă iese verde, schimbă GRB ↔ RGB; dacă iese albastru, încearcă BRG. |
 
+**Tip LED-uri:** *Color (RGB / RGBW)* sau *Alb cald + rece (CCT)*. La benzile CCT (de obicei WS2811 cu un canal pentru LED-urile calde, unul pentru cele reci și unul liber), **Ordine canale** spune care canal e cald, care e rece și care e liber. Test: din tabul Stare pune temperatura pe „cald”; dacă se aprind LED-urile reci sau nimic, schimbă ordinea. **Temperatură LED cald / rece (K)** se iau de pe eticheta benzii (implicit 2700 K și 6500 K) și dau capetele sliderului și intervalul din Home Assistant. Între ele, LED-ul mai apropiat stă la maxim și celălalt se amestecă proporțional (la mijloc ambele sunt aprinse). Efectul secvențial, tranziția și butoanele merg la fel.
+
 Toată banda primește aceeași culoare. Culoarea se alege din tabul **Stare** (selector + culori rapide) sau din Home Assistant. La SK6812 apare și un slider **W** pentru canalul alb.
+
+**Aprindere / stingere secvențială** (în editorul dispozitivului de bandă digitală): pixelii se aprind unul după altul, cu culoarea și luminozitatea setate, iar la stingere dispar în ordine inversă (ultimul aprins se stinge primul). Moduri: de la început spre capăt, de la capăt spre început, din mijloc spre margini, de la margini spre mijloc. **Durata** (implicit 700 ms) e pentru toată banda: pe 13 pixeli înseamnă ~55 ms/pixel. Efectul pornește la fel din butoane, din Home Assistant și din interfață; schimbările de luminozitate sau culoare cât banda e aprinsă folosesc tranziția obișnuită. Editorul are o previzualizare animată.
 
 **Luminozitate maximă** (în editorul dispozitivului, implicit 80%) limitează curentul: 1 pixel WS2812 pe alb complet trage ~60 mA, deci 100 de pixeli = 6 A la 5 V. La 80% limitezi și încălzirea benzii și a sursei.
 

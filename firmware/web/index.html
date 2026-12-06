@@ -86,8 +86,10 @@ progress{width:100%}
 .io2{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
 .cell .pct{font-weight:400;color:var(--mute);font-size:11px}.cell.on .pct{color:var(--on)}
 .cell.off{opacity:.45}
+.seqPrev{display:flex;gap:3px;margin:10px 0 6px;height:14px}.seqPrev i{flex:1;border-radius:3px;background:#24314f;transition:background .05s}.seqPrev i.on{background:var(--on);box-shadow:0 0 6px var(--on)}
 .sw8{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-1px;margin-left:4px}
 .colrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}.colrow input[type=color]{flex:none;width:40px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.ctr{-webkit-appearance:none;appearance:none;height:8px;border-radius:4px;margin-top:12px!important}
 .colrow .pre{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);cursor:pointer;flex:none}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg label{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .seg label.act{border-color:var(--acc);background:#1c2a4d}.seg input{margin-right:6px}.seg small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
@@ -135,15 +137,22 @@ progress{width:100%}
       <div id="pixBox">
         <h3>Banda digitală</h3>
         <div class="row">
+          <div><label class="f">Tip LED-uri</label><select id="o_type" onchange="pixChg()">
+            <option value="rgb">Color (RGB / RGBW)</option>
+            <option value="cct">Alb cald + rece (CCT)</option></select></div>
           <div><label class="f">Număr de pixeli</label><input type="number" id="o_leds" min="1" max="1000" onchange="pixChg()"></div>
           <div><label class="f">Tip cip</label><select id="o_chip" onchange="pixChg()">
             <option value="ws2811">WS2811 (12/24 V, 800 kHz)</option>
             <option value="ws2812">WS2812 / WS2812B (5 V)</option>
             <option value="ws2811_400">WS2811 lent (400 kHz)</option>
             <option value="sk6812">SK6812 RGBW</option></select></div>
-          <div><label class="f">Ordine culori</label><select id="o_order" onchange="pixChg()"></select></div>
+          <div><label class="f" id="o_orderLbl">Ordine culori</label><select id="o_order" onchange="pixChg()"></select></div>
         </div>
-        <div class="mute small">La WS2811 pe 12 V un pixel = un cip = de obicei 3 LED-uri (un segment tăiabil). Dacă roșu apare verde, schimbă ordinea culorilor (cele mai multe benzi sunt GRB).</div>
+        <div class="row" id="cctBox">
+          <div><label class="f">Temperatură LED cald (K)</label><input type="number" id="o_warmK" min="1500" max="4500" step="100" onchange="pixChg()"></div>
+          <div><label class="f">Temperatură LED rece (K)</label><input type="number" id="o_coldK" min="4000" max="10000" step="100" onchange="pixChg()"></div>
+        </div>
+        <div class="mute small" id="pixHint"></div>
       </div>
     </div>
     <div class="card"><h2>Dispozitive</h2>
@@ -272,6 +281,20 @@ progress{width:100%}
       <div><label class="f">Tranziție (ms)</label><input type="number" id="d_fade" min="0" max="10000" step="100"></div>
     </div>
     <div class="mute small" id="dimHint"></div>
+    <div id="seqBox">
+      <h3>Aprindere / stingere secvențială</h3>
+      <div class="row">
+        <div><label class="f">Efect</label><select id="d_seq" onchange="seqVis()">
+          <option value="none">Nu (toată banda deodată)</option>
+          <option value="start">De la început spre capăt</option>
+          <option value="end">De la capăt spre început</option>
+          <option value="center">Din mijloc spre margini</option>
+          <option value="edges">De la margini spre mijloc</option></select></div>
+        <div id="seqMsBox"><label class="f">Durată pentru toată banda (ms)</label><input type="number" id="d_seqMs" min="50" max="10000" step="50"></div>
+      </div>
+      <div class="seqPrev" id="seqPrev"></div>
+      <div class="mute small">Pixelii se aprind unul după altul, cu culoarea și luminozitatea setate. La stingere dispar în ordine inversă: ultimul aprins se stinge primul. Pe 13 pixeli, 700 ms ≈ 55 ms/pixel, ca efectul „Running Water” din ESPHome.</div>
+    </div>
   </div>
   <label class="f"><input type="checkbox" id="d_restore"> Revine la ultima stare după o pană de curent</label>
   <div class="err" id="dmErr"></div>
@@ -294,7 +317,7 @@ function clone(o){return JSON.parse(JSON.stringify(o))}
 function slug(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,32)}
 function inIdx(n){return HW.inputs.indexOf(n)}
 function setDirty(v){DIRTY=v;$('savebar').classList.toggle('show',v)}
-function closeM(id){$(id).classList.remove('show');stopLearn()}
+function closeM(id){$(id).classList.remove('show');stopLearn();clearInterval(seqTimer)}
 async function post(url,msg){try{await api(url,{method:'POST'});toast(msg);setTimeout(()=>location.reload(),6000)}catch(e){toast(e.message,1)}}
 
 // who uses what
@@ -319,7 +342,7 @@ function updInputs(){for(let i=0;i<INS.length;i++){const c=$('in_'+i);if(c)c.cla
   document.querySelectorAll('.chip[data-in]').forEach(c=>c.classList.toggle('on',INS[inIdx(c.dataset.in)]=='1'))}
 const OUTLBL={MOS:'MOSFET · J4',PIX:'Digitală · J3'};
 function outOn(id){const u=(CFG.outputs||{}).use||'both';return u=='both'||u==(id=='MOS'?'mos':'pix')}
-function pixCol(){const d=(CFG.devices||[]).find(x=>x.out=='PIX');const st=d&&DEVST[d.id];return st&&st.col?st.col:[255,255,255,0]}
+function pixCol(){const d=(CFG.devices||[]).find(x=>x.out=='PIX');const st=d&&DEVST[d.id];if(cct())return ctMix(st&&st.ct?st.ct:250);return st&&st.col?st.col:[255,255,255,0]}
 function rgbHex(c){return '#'+[0,1,2].map(i=>('0'+(c[i]|0).toString(16)).slice(-2)).join('')}
 function renderOutMap(){const u=usage();let h='<div class="grid io io2">';
   HW.outputs.forEach((o,i)=>{const us=u.outs[o.id],d=OUT[i]||0,en=outOn(o.id),free=en&&!us;
@@ -334,14 +357,24 @@ const PRESETS=['#ffffff','#ffd8a8','#ff2a00','#ffb000','#00d060','#00b8ff','#304
 function renderLiveDevs(){const ds=CFG.devices||[];$('noDevs').style.display=ds.length?'none':'block';
   $('liveDevs').innerHTML=ds.map((d,i)=>{const s=DEVST[d.id]||{},lv=Math.round((s.lv||1)*100),dim=d.type!='switch';
    let h='<div class="dev"><div class="top"><span>'+esc(d.name)+'</span><label class="sw"><input type="checkbox" id="ld_'+i+'" '+(s.on?'checked':'')+' onchange="devCmd('+i+',this.checked)"><i></i></label></div>'+
-   '<div class="meta">'+d.out+' · '+TYPES[d.type]+'</div>';
+   '<div class="meta">'+d.out+' · '+typeName(d)+'</div>';
    if(dim)h+='<div class="lvrow"><input type="range" min="1" max="100" id="lv_'+i+'" value="'+lv+'" oninput="$(\'lt_'+i+'\').textContent=this.value+\'%\'" onchange="devLvl('+i+',this.value)"><span id="lt_'+i+'" class="mute small">'+lv+'%</span></div>';
-   if(d.type=='rgb'){const c=s.col||[255,255,255,0];
+   if(d.type=='rgb'&&cct()){const o=CFG.outputs,k=Math.round(1e6/(s.ct||250)/50)*50;
+     h+='<div class="lvrow"><input type="range" class="ctr" min="'+o.warmK+'" max="'+o.coldK+'" step="50" id="lk_'+i+'" value="'+k+'" style="background:linear-gradient(90deg,'+rgbHex(ctMix(1e6/o.warmK))+','+rgbHex(ctMix(1e6/o.coldK))+')" oninput="$(\'lkt_'+i+'\').textContent=this.value+\' K\'" onchange="devCt('+i+',this.value)"><span id="lkt_'+i+'" class="mute small">'+k+' K</span></div>'+
+       '<div class="colrow">'+[['cald',o.warmK],['neutru',Math.round((+o.warmK + +o.coldK)/2/100)*100],['rece',o.coldK]].map(([n,v])=>'<button class="btn sec sm" onclick="devCt('+i+','+v+')">'+n+'</button>').join('')+'</div>'}
+   else if(d.type=='rgb'){const c=s.col||[255,255,255,0];
      h+='<div class="colrow"><input type="color" id="lc_'+i+'" value="'+rgbHex(c)+'" onchange="devCol('+i+',this.value)">'+PRESETS.map(p=>'<span class="pre" style="background:'+p+'" onclick="devCol('+i+',\''+p+'\')"></span>').join('')+'</div>';
      if(rgbw())h+='<div class="lvrow"><span class="mute small" style="margin-top:8px">W</span><input type="range" min="0" max="255" id="lw_'+i+'" value="'+(c[3]|0)+'" onchange="devW('+i+',this.value)"></div>'}
    return h+'</div>'}).join('')}
-function rgbw(){return (CFG.outputs||{}).chip=='sk6812'}
+function cct(){return (CFG.outputs||{}).type=='cct'}
+function rgbw(){return !cct()&&(CFG.outputs||{}).chip=='sk6812'}
+function typeName(d){return d.type=='rgb'?(cct()?'bandă alb cald/rece':'bandă RGB'):TYPES[d.type]}
+// colour temperature (mired) -> preview colour: mix of the warm and the cold LED
+function ctMix(m){const o=CFG.outputs||{},mw=1e6/(o.warmK||2700),mc=1e6/(o.coldK||6500);let t=(m-mc)/(mw-mc);t=Math.max(0,Math.min(1,t));
+  const W=[255,170,90],C=[205,225,255];return W.map((w,k)=>Math.round(w*t+C[k]*(1-t)))}
+function devCt(i,k){const bi=devIndexOnBoard(i);if(bi<0){toast('Salvează întâi configurația',1);return}wsSend({c:'dev',i:bi,ct:Math.round(1e6/k)})}
 function updLiveDev(i,id){const s=DEVST[id];const c=$('ld_'+i);if(c)c.checked=!!s.on;const l=$('lv_'+i);if(l&&document.activeElement!==l){l.value=Math.round(s.lv*100);const t=$('lt_'+i);if(t)t.textContent=l.value+'%'}
+  if(s.ct){const r=$('lk_'+i);if(r&&document.activeElement!==r){r.value=Math.round(1e6/s.ct/50)*50;const t=$('lkt_'+i);if(t)t.textContent=r.value+' K'}}
   if(s.col){const k=$('lc_'+i);if(k&&document.activeElement!==k)k.value=rgbHex(s.col);const w=$('lw_'+i);if(w&&document.activeElement!==w)w.value=s.col[3]|0}}
 function devIndexOnBoard(i){/* device index on board = index in SAVED config */const id=CFG.devices[i].id;return (SAVED.devices||[]).findIndex(d=>d.id==id)}
 function devCmd(i,on){const bi=devIndexOnBoard(i);if(bi<0){toast('Salvează întâi configurația',1);return}wsSend({c:'dev',i:bi,on:on?1:0})}
@@ -369,7 +402,7 @@ function wsOpen(){ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://'
   ws.onclose=()=>{$('pws').textContent='offline';$('pws').className='pill err';setTimeout(wsOpen,2000)};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
     if(m.t=='in'){const old=INS;INS=m.v;updInputs();if(learnCb&&old)for(let i=0;i<INS.length;i++)if(INS[i]=='1'&&learnBase[i]!='1'){const cb=learnCb;stopLearn();cb(HW.inputs[i]);break}if(learnCb)learnBase=INS}
-    else if(m.t=='dev'){(m.d||[]).forEach(x=>{DEVST[x.id]={on:x.on,lv:x.lv,col:x.col};const i=(CFG.devices||[]).findIndex(d=>d.id==x.id);if(i>=0)updLiveDev(i,x.id)});if(m.out){OUT=m.out;updOutputs()}}
+    else if(m.t=='dev'){(m.d||[]).forEach(x=>{DEVST[x.id]={on:x.on,lv:x.lv,col:x.col,ct:x.ct};const i=(CFG.devices||[]).findIndex(d=>d.id==x.id);if(i>=0)updLiveDev(i,x.id)});if(m.out){OUT=m.out;updOutputs()}}
     else if(m.t=='st'){ST=m;renderStatus()}}}
 
 // ---------------------------------------------------------------- learn
@@ -380,22 +413,23 @@ function stopLearn(){learnCb=null;if(learnBtn){learnBtn.classList.remove('learn'
 // ---------------------------------------------------------------- device table / editor
 const TYPES={dimmer:'dimmer',switch:'comutator',rgb:'bandă RGB'};
 function renderDevTable(){const ds=CFG.devices||[];const u=usage();$('addBox').style.display=HW.outputs.some(o=>outOn(o.id)&&!u.outs[o.id])?'flex':'none';
-  $('devTable').innerHTML=ds.length?ds.map((d,i)=>'<tr><td><b>'+esc(d.name)+'</b><div class="mute small">'+esc(d.id)+'</div>'+'</td><td>'+(d.type=='dimmer'?'Dimmer':d.type=='rgb'?'Bandă digitală RGB':'Comutator · '+{push:'buton',latch:'întrerupător',follow:'urmărește'}[d.mode||'push'])+'</td><td>'+d.out+'</td><td class="small">'+(d.in||[]).join(', ')+((d.in2||[]).length?' ▲ / '+d.in2.join(', ')+' ▼':'')+'</td><td style="text-align:right;white-space:nowrap"><button class="btn sec sm" onclick="editDev('+i+')">Editează</button> <button class="btn sec sm" onclick="delDev('+i+')">✕</button></td></tr>').join(''):'<tr><td colspan="5" class="mute">Niciun dispozitiv.</td></tr>'}
+  $('devTable').innerHTML=ds.length?ds.map((d,i)=>'<tr><td><b>'+esc(d.name)+'</b><div class="mute small">'+esc(d.id)+'</div>'+'</td><td>'+(d.type=='dimmer'?'Dimmer':d.type=='rgb'?(cct()?'Bandă digitală alb cald/rece':'Bandă digitală RGB'):'Comutator · '+{push:'buton',latch:'întrerupător',follow:'urmărește'}[d.mode||'push'])+'</td><td>'+d.out+'</td><td class="small">'+(d.in||[]).join(', ')+((d.in2||[]).length?' ▲ / '+d.in2.join(', ')+' ▼':'')+'</td><td style="text-align:right;white-space:nowrap"><button class="btn sec sm" onclick="editDev('+i+')">Editează</button> <button class="btn sec sm" onclick="delDev('+i+')">✕</button></td></tr>').join(''):'<tr><td colspan="5" class="mute">Niciun dispozitiv.</td></tr>'}
 function delDev(i){if(!confirm('Ștergi '+CFG.devices[i].name+'?'))return;CFG.devices.splice(i,1);setDirty(true);renderAll()}
 function editDev(i){editIdx=i;if(i<0){const u=usage();const fo=HW.outputs.find(o=>outOn(o.id)&&!u.outs[o.id]);if(!fo){toast('Toate ieșirile active au deja un dispozitiv',1);return}
-    edit={id:'',name:'',type:fo.id=='PIX'?'rgb':'dimmer',out:fo.id,in:[],in2:[],mode:'push',ha:'light',step:5,tick:100,long:400,min:0,max:fo.id=='PIX'?80:100,gamma:2,fade:1000,restore:true}}else edit=clone(CFG.devices[i]);
+    edit={id:'',name:'',type:fo.id=='PIX'?'rgb':'dimmer',out:fo.id,in:[],in2:[],mode:'push',ha:'light',step:5,tick:100,long:400,min:0,max:fo.id=='PIX'?80:100,gamma:2,fade:1000,seq:'none',seqMs:700,restore:true}}else edit=clone(CFG.devices[i]);
   edit._autoId=i<0;$('dmTitle').textContent=i>=0?'Editează dispozitiv':'Dispozitiv nou';
   $('d_name').value=edit.name;$('d_id').value=edit.id;fillOut();fillType();$('d_mode').value=edit.mode||'push';$('d_ha').value=edit.ha||'light';
   ['step','tick','long','min','max','gamma','fade'].forEach(k=>$('d_'+k).value=edit[k]!=null?edit[k]:{step:5,tick:100,long:400,min:0,max:100,gamma:2,fade:1000}[k]);
+  $('d_seq').value=edit.seq||'none';$('d_seqMs').value=edit.seqMs||700;
   $('d_restore').checked=edit.restore!==false;$('dmErr').textContent='';devVis();$('devModal').classList.add('show')}
 function autoId(){if(edit&&edit._autoId)$('d_id').value=slug($('d_name').value)}
 function fillType(){const pix=edit.out=='PIX';
-  $('d_type').innerHTML=pix?'<option value="rgb">Bandă digitală (culoare + luminozitate)</option>':'<option value="dimmer">Dimmer</option><option value="switch">Comutator (doar on/off)</option>';
+  $('d_type').innerHTML=pix?'<option value="rgb">'+(cct()?'Bandă digitală (alb cald/rece + luminozitate)':'Bandă digitală (culoare + luminozitate)')+'</option>':'<option value="dimmer">Dimmer</option><option value="switch">Comutator (doar on/off)</option>';
   if(pix)edit.type='rgb';else if(edit.type=='rgb')edit.type='dimmer';$('d_type').value=edit.type}
 function outChg(){edit.out=$('d_out').value;fillType();devVis()}
-function devVis(){const t=$('d_type').value;edit.type=t;const dim=t!='switch';$('swBox').style.display=t=='switch'?'block':'none';$('dimBox').style.display=dim?'block':'none';
+function devVis(){const t=$('d_type').value;edit.type=t;$('seqBox').style.display=t=='rgb'?'block':'none';seqVis();const dim=t!='switch';$('swBox').style.display=t=='switch'?'block':'none';$('dimBox').style.display=dim?'block':'none';
   $('minBox').style.display=t=='rgb'?'none':'block';$('maxLabel').textContent=t=='rgb'?'Luminozitate maximă (%) – limitează curentul':'Ieșire maximă (%)';
-  $('dimHint').textContent=t=='rgb'?'Culoarea se alege din tabul Stare sau din Home Assistant. Butoanele aprind/sting și reglează luminozitatea. La benzi lungi ține „luminozitate maximă” sub 100% ca să nu suprasoliciți sursa. Tranziția se aplică și la schimbarea culorii.':'Curba 2.0 dă pași egali pentru ochi pe benzi LED. Dacă banda pâlpâie sau nu aprinde la luminozitate mică, ridică „ieșire minimă” (ex. 2-5%). Tranziția = cât durează aprinderea/stingerea lină de la 0 la 100% (1000 ms ca în ESPHome, 0 = instant).';
+  $('dimHint').textContent=t=='rgb'?(cct()?'Temperatura (cald ↔ rece) se alege din tabul Stare sau din Home Assistant.':'Culoarea se alege din tabul Stare sau din Home Assistant.')+' Butoanele aprind/sting și reglează luminozitatea. La benzi lungi ține „luminozitate maximă” sub 100% ca să nu suprasoliciți sursa. Tranziția se aplică și la schimbarea culorii.':'Curba 2.0 dă pași egali pentru ochi pe benzi LED. Dacă banda pâlpâie sau nu aprinde la luminozitate mică, ridică „ieșire minimă” (ex. 2-5%). Tranziția = cât durează aprinderea/stingerea lină de la 0 la 100% (1000 ms ca în ESPHome, 0 = instant).';
   $('inALabel').textContent=dim?'Butoane „sus” (sau butonul unic)':'Butoane (mai multe = comandă din mai multe locuri)';
   if(t=='switch')edit.in2=[];renderChips()}
 function fillOut(){const u=usage();const mine=editIdx>=0?CFG.devices[editIdx].out:'';
@@ -410,7 +444,7 @@ function addIn(key,n){if(!n)return;edit[key]=edit[key]||[];const other=key=='in'
 function rmIn(key,k){edit[key].splice(k,1);renderChips()}
 function devOk(){const d=edit;d.name=$('d_name').value.trim();d.id=$('d_id').value.trim();d.type=$('d_type').value;d.out=$('d_out').value;
   if(d.type=='switch'){d.mode=$('d_mode').value;d.ha=$('d_ha').value;delete d.in2;['step','tick','long','min','max','gamma','fade'].forEach(k=>delete d[k])}
-  else if(d.type=='rgb'){['step','tick','long','max','fade'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.min=0;d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
+  else if(d.type=='rgb'){['step','tick','long','max','fade','seqMs'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.seq=$('d_seq').value;d.min=0;d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
   else{['step','tick','long','min','max','fade'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
   d.restore=$('d_restore').checked;delete d._autoId;
   const err=!d.name?'Pune un nume':!/^[a-z0-9_]{1,32}$/.test(d.id)?'ID: doar a-z, 0-9, _':!d.out?'Alege ieșirea':
@@ -426,20 +460,40 @@ async function sendCfg(body,okMsg){try{const r=await api('/api/config',{method:'
     if(r.reboot){if(confirm(okMsg+'\nSetările de rețea/acces se aplică după repornire. Repornesc acum?'))post('/api/reboot','Repornesc… reconectează-te la noua adresă.')}else toast(okMsg);
     await loadCfg();return true}catch(e){toast(e.message,1);return false}}
 const LISTS=['devices','outputs'];
+// Preview of the sequential effect in the device editor (12 dots, fill then empty, loops)
+let seqTimer=null;
+function seqVis(){const m=$('d_seq').value;$('seqMsBox').style.display=m=='none'?'none':'block';$('seqPrev').style.display=m=='none'?'none':'flex';
+  clearInterval(seqTimer);if(m=='none'||!$('devModal').classList.contains('show')&&!edit)return;
+  const n=12,box=$('seqPrev');box.innerHTML='<i></i>'.repeat(n);const dots=[...box.children];let t=0;
+  seqTimer=setInterval(()=>{const T=Math.max(50,parseInt($('d_seqMs').value)||700),cyc=2*T+1200;t=(t+30)%cyc;
+    let r=t<T?t/T:t<T+600?1:t<2*T+600?1-(t-T-600)/T:0;const lit=Math.round(r*n),mid=(n-1)/2,h=n/2;
+    dots.forEach((d,i)=>{let on;switch(m){case 'start':on=i<lit;break;case 'end':on=i>=n-lit;break;case 'center':on=Math.abs(i-mid)<r*h;break;default:on=Math.abs(i-mid)>=(1-r)*h}d.classList.toggle('on',on)})},30)}
 const DEFDEV={MOS:{id:'led_clasic',name:'LED clasic',type:'dimmer',out:'MOS',in:['IN1'],in2:['IN2'],step:5,tick:100,long:400,min:0,max:100,gamma:2,fade:1000,restore:true},
-  PIX:{id:'led_digital',name:'LED digital',type:'rgb',out:'PIX',in:['IN1'],in2:['IN2'],step:5,tick:100,long:400,min:0,max:80,gamma:2,fade:1000,restore:true}};
+  PIX:{id:'led_digital',name:'LED digital',type:'rgb',out:'PIX',in:['IN1'],in2:['IN2'],step:5,tick:100,long:400,min:0,max:80,gamma:2,fade:1000,seq:'none',seqMs:700,restore:true}};
 function setSel(v){const o=CFG.outputs;const drop=CFG.devices.filter(d=>(d.out=='MOS'&&v=='pix')||(d.out=='PIX'&&v=='mos'));
   if(drop.length&&!confirm('Ieșirea dezactivată are dispozitivul „'+drop.map(d=>d.name).join(', ')+'”. Îl șterg?')){renderSel();return}
   o.use=v;CFG.devices=CFG.devices.filter(d=>!drop.includes(d));
   ['MOS','PIX'].forEach(id=>{if(outOn(id)&&!CFG.devices.some(d=>d.out==id)){const nd=clone(DEFDEV[id]);let k=1;while(CFG.devices.some(d=>d.id==nd.id))nd.id=DEFDEV[id].id+'_'+(++k);CFG.devices.push(nd)}});
   setDirty(true);renderAll()}
-function orderOpts(){const w=$('o_chip').value=='sk6812';const l=w?['GRBW','RGBW','BRGW','RBGW','GBRW','BGRW']:['GRB','RGB','BRG','RBG','GBR','BGR'];
+// CCT strips (WS2811 with a warm and a cold LED channel): W = warm, C = cold, X = unused channel
+const CCTORD={WCX:'cald · rece · liber',CWX:'rece · cald · liber',WXC:'cald · liber · rece',CXW:'rece · liber · cald',XWC:'liber · cald · rece',XCW:'liber · rece · cald'};
+function orderOpts(){const t=$('o_type').value,w=t!='cct'&&$('o_chip').value=='sk6812';
+  const l=t=='cct'?Object.keys(CCTORD):w?['GRBW','RGBW','BRGW','RBGW','GBRW','BGRW']:['GRB','RGB','BRG','RBG','GBR','BGR'];
   let cur=CFG.outputs.order||'GRB';if(w&&cur.length==3)cur+='W';if(!w&&cur.length==4)cur=cur.replace('W','');
-  $('o_order').innerHTML=l.map(x=>'<option'+(x==cur?' selected':'')+'>'+x+'</option>').join('');CFG.outputs.order=$('o_order').value}
+  $('o_order').innerHTML=l.map(x=>'<option value="'+x+'"'+(x==cur?' selected':'')+'>'+(t=='cct'?CCTORD[x]:x)+'</option>').join('');CFG.outputs.order=$('o_order').value;
+  $('o_orderLbl').textContent=t=='cct'?'Ordine canale (în cip)':'Ordine culori';
+  $('o_chip').querySelector('option[value=sk6812]').disabled=t=='cct';
+  $('cctBox').style.display=t=='cct'?'grid':'none';
+  $('pixHint').textContent=t=='cct'?'Banda are pe fiecare cip un canal pentru LED-urile calde și unul pentru cele reci; al treilea canal rămâne liber. Test: pune temperatura pe „cald” din tabul Stare; dacă se aprind LED-urile reci sau nimic, schimbă ordinea canalelor. Temperaturile LED-urilor (de pe eticheta benzii) dau capetele sliderului și intervalul din Home Assistant.':'La WS2811 pe 12 V un pixel = un cip = de obicei 3 LED-uri (un segment tăiabil). Dacă roșu apare verde, schimbă ordinea culorilor (cele mai multe benzi sunt GRB).'}
 function pixChg(){const o=CFG.outputs;o.leds=Math.max(1,Math.min(1000,parseInt($('o_leds').value)||1));$('o_leds').value=o.leds;
-  if(o.chip!=$('o_chip').value){o.chip=$('o_chip').value;orderOpts()}o.order=$('o_order').value;setDirty(true);renderLiveDevs()}
+  const t=$('o_type').value;if(t=='cct'&&$('o_chip').value=='sk6812')$('o_chip').value='ws2811';
+  if(o.type!=t||o.chip!=$('o_chip').value){const was=o.type;o.type=t;o.chip=$('o_chip').value;if(was!=t)o.order=t=='cct'?'WCX':'GRB';orderOpts()}
+  o.order=$('o_order').value;o.warmK=Math.max(1500,Math.min(4500,parseInt($('o_warmK').value)||2700));o.coldK=Math.max(4000,Math.min(10000,parseInt($('o_coldK').value)||6500));
+  if(o.coldK<=o.warmK)o.coldK=o.warmK+500;$('o_warmK').value=o.warmK;$('o_coldK').value=o.coldK;
+  setDirty(true);renderLiveDevs();renderDevTable()}
 function renderSel(){const o=CFG.outputs||{};document.querySelectorAll('#selBox label').forEach(l=>{const a=l.dataset.v==(o.use||'both');l.classList.toggle('act',a);l.querySelector('input').checked=a});
-  $('pixBox').style.display=outOn('PIX')?'block':'none';$('o_leds').value=o.leds||60;$('o_chip').value=o.chip||'ws2811';orderOpts()}
+  $('pixBox').style.display=outOn('PIX')?'block':'none';$('o_leds').value=o.leds||60;$('o_chip').value=o.chip||'ws2811';
+  $('o_type').value=o.type||'rgb';$('o_warmK').value=o.warmK||2700;$('o_coldK').value=o.coldK||6500;orderOpts()}
 async function saveDevs(){const b={};LISTS.forEach(k=>b[k]=CFG[k]);if(await sendCfg(b,'Configurație salvată'))setDirty(false)}
 function discard(){LISTS.forEach(k=>CFG[k]=clone(SAVED[k]));setDirty(false);renderAll()}
 function saveNet(){if(!$('n_ssid').value.trim()){toast('Alege rețeaua WiFi (SSID)',1);return}const n={ssid:$('n_ssid').value.trim(),dhcp:$('n_dhcp').value=='1',ip:$('n_ip').value.trim(),gw:$('n_gw').value.trim(),mask:$('n_mask').value.trim(),dns:$('n_dns').value.trim()};

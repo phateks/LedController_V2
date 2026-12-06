@@ -21,6 +21,16 @@ struct Color {
   bool operator==(const Color& o) const { return r == o.r && g == o.g && b == o.b && w == o.w; }
 };
 
+// Sequential switch-on / off ("follow me") for the digital strip: pixels light up one after the
+// other; switching off removes them in reverse order (the last one lit goes dark first).
+enum SeqMode : uint8_t { SEQ_NONE = 0, SEQ_START = 1, SEQ_END = 2, SEQ_CENTER = 3, SEQ_EDGES = 4 };
+
+// What the strip shows besides colour / brightness: the lit part of the strip (sequential effect)
+struct PixOut {
+  float reveal = 1.0f;      // 0..1 share of the strip that is lit
+  uint8_t mode = SEQ_NONE;  // which part is lit first
+};
+
 struct DevCfg {
   std::string id;      // stable id, used for MQTT topics / HA unique_id
   std::string name;    // friendly name
@@ -39,22 +49,33 @@ struct DevCfg {
   uint8_t maxPct = 100;     // output at 100% brightness (digital strip: current limit)
   float gamma = 2.0f;       // brightness curve
   uint16_t fadeMs = 1000;   // soft start / stop / level & colour changes: time for a 0 -> 100 % change (0 = instant)
+  uint8_t seq = SEQ_NONE;   // digital strip only: sequential on / off
+  uint16_t seqMs = 700;     // time for the whole strip to fill / empty
+  // Digital strip with warm + cold white LEDs (set from the output config, not per device)
+  bool cct = false;
+  uint16_t mirCold = 154;   // mired of the cold LEDs (6500 K)
+  uint16_t mirWarm = 370;   // mired of the warm LEDs (2700 K)
   bool restore = true;      // restore last state after power loss
 };
 
 struct DevState {
   bool on = false;
   float level = 1.0f;  // brightness 0..1 (remembered while off)
-  Color color;         // DT_RGB only
+  Color color;         // DT_RGB only (CCT strip: r = cold, w = warm, derived from mired)
+  uint16_t mired = 250;  // CCT strip: colour temperature (mired = 1 000 000 / K)
 };
 
+// CCT strip: colour temperature -> warm / cold channel levels (the nearer LED at full, the other mixed in)
+Color cctColor(const DevCfg& c, uint16_t mired);
+
 inline bool dimmable(DevType t) { return t != DT_SWITCH; }
+inline bool seqOn(const DevCfg& c) { return c.type == DT_RGB && c.seq != SEQ_NONE && c.seqMs > 0; }
 
 class Engine {
  public:
   Engine() { for (int i = 0; i < N_OUT; ++i) outOwner_[i] = -1; }
   // duty: 0..1 output level (MOS: PWM duty; PIX: brightness factor applied to color)
-  using OutFn = void (*)(uint8_t out, float duty, const Color& c, void* ctx);
+  using OutFn = void (*)(uint8_t out, float duty, const Color& c, const PixOut& p, void* ctx);
   using ChangeFn = void (*)(int dev, void* ctx);
 
   void setCallbacks(OutFn o, ChangeFn c, void* ctx) { outFn_ = o; chFn_ = c; ctx_ = ctx; }
@@ -68,7 +89,8 @@ class Engine {
 
   // External command (HA / web). on: -1 keep, 0 off, 1 on. level: <0 keep, else 0..1.
   // color: nullptr = keep (only used by DT_RGB)
-  void command(int dev, int on, float level, const Color* color = nullptr);
+  // mired: CCT strip colour temperature, <0 keep
+  void command(int dev, int on, float level, const Color* color = nullptr, int mired = -1);
   void setState(int dev, const DevState& s);  // restore without side effects on inputs
 
   int count() const { return (int)cfg_.size(); }
@@ -100,6 +122,8 @@ class Engine {
   struct Fx {               // what is on the output right now (fades towards the state)
     float lv = 0;           // 0 = dark
     float c[4] = {255, 255, 255, 0};
+    float rev = 1;          // sequential effect: lit share of the strip
+    bool shown = false;     // sequential effect: strip is (going) on
     bool init = false;
   };
   std::vector<Fx> fx_;

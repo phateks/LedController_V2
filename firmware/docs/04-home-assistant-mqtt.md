@@ -10,7 +10,7 @@ Cu MQTT activat, placa se înregistrează singură (MQTT discovery) ca un singur
 |---|---|---|
 | Banda clasică (dimmer) | `light` | luminozitate 0–255 |
 | Banda clasică (comutator) | `light` sau `switch` | după alegerea din editor |
-| Banda digitală | `light` | luminozitate + culoare `rgb` (sau `rgbw` la SK6812) |
+| Banda digitală | `light` | luminozitate + culoare `rgb` (sau `rgbw` la SK6812); la benzile alb cald + rece: luminozitate + temperatură de culoare (`color_temp`) |
 | IP, Uptime, Semnal WiFi | `sensor` (diagnostic) | |
 | Ieșiri folosite | `sensor` (diagnostic) | `MOSFET` / `digitală` / `ambele` |
 | Restart | `button` (configurare) | |
@@ -32,7 +32,7 @@ Prefixul implicit e `ledcontroller` (din tabul MQTT). La mai multe plăci, dă f
 
 Stare, banda clasică: `{"state":"ON","color_mode":"brightness","brightness":184}`
 
-Stare, banda digitală: `{"state":"ON","color_mode":"rgb","brightness":204,"color":{"r":255,"g":120,"b":0}}` (la RGBW și `"w"`).
+Stare, banda digitală: `{"state":"ON","color_mode":"rgb","brightness":204,"color":{"r":255,"g":120,"b":0}}` (la RGBW și `"w"`). La banda alb cald + rece: `{"state":"ON","color_mode":"color_temp","brightness":204,"color_temp":300}` (mired = 1 000 000 / K; 300 ≈ 3330 K).
 
 ### Comenzi pe `ledcontroller/<id>/set`
 
@@ -42,6 +42,7 @@ Stare, banda digitală: `{"state":"ON","color_mode":"rgb","brightness":204,"colo
 | `{"state":"ON","brightness":128}` | Aprinde la ~50% |
 | `{"state":"ON","color":{"r":255,"g":0,"b":0}}` | Banda digitală pe roșu |
 | `{"color":{"r":0,"g":0,"b":255,"w":80}}` | Culoare + alb (SK6812), aprinde |
+| `{"state":"ON","color_temp":370}` | Banda alb cald + rece pe cald (370 mired ≈ 2700 K) |
 | `{"state":"OFF"}` | Stinge (luminozitatea și culoarea se țin minte) |
 | `ON` / `OFF` / `TOGGLE` | Text simplu |
 

@@ -47,7 +47,7 @@ static void publishDiscovery() {
   std::string uid = app::uid();
   std::string newList;
   char buf[8];
-  bool rgbw = chipRgbw(c.out.chip);
+  bool rgbw = outRgbw(c.out);
 
   auto emit = [&](const char* comp, const std::string& id, JsonDocument& doc) {
     std::string topic = mc_.disc + "/" + comp + "/" + uid + "/" + id + "/config";
@@ -68,8 +68,13 @@ static void publishDiscovery() {
     ex["json_attr_t"] = mc_.base + "/" + d.id + "/attr";
     if (dimmable(d.type) || d.haLight) {
       doc["schema"] = "json";
-      const char* cm = d.type == DT_RGB ? (rgbw ? "rgbw" : "rgb") : d.type == DT_DIMMER ? "brightness" : "onoff";
+      const char* cm = d.type == DT_RGB ? (d.cct ? "color_temp" : rgbw ? "rgbw" : "rgb")
+                       : d.type == DT_DIMMER ? "brightness" : "onoff";
       doc["sup_clrm"].to<JsonArray>().add(cm);
+      if (d.type == DT_RGB && d.cct) {
+        doc["min_mirs"] = d.mirCold;
+        doc["max_mirs"] = d.mirWarm;
+      }
       if (dimmable(d.type)) doc["bri_scl"] = 255;
       emit("light", d.id, doc);
     } else {
@@ -146,9 +151,10 @@ static void publishDiscovery() {
 void publishDevice(int i) {
   if (!cli_.connected()) return;
   std::string id;
-  bool dim, light, on, rgb, rgbw;
+  bool dim, light, on, rgb, rgbw, cct;
   float lv;
   Color col;
+  uint16_t mired;
   {
     app::Lock l;
     if (i < 0 || i >= app::engine.count()) return;
@@ -156,7 +162,9 @@ void publishDevice(int i) {
     id = c.id;
     dim = dimmable(c.type);
     rgb = c.type == DT_RGB;
-    rgbw = chipRgbw(app::cfg.out.chip);
+    rgbw = outRgbw(app::cfg.out);
+    cct = c.cct;
+    mired = app::engine.state(i).mired;
     light = dim || c.haLight;
     on = app::engine.state(i).on;
     lv = app::engine.state(i).level;
@@ -165,9 +173,11 @@ void publishDevice(int i) {
   if (light) {
     JsonDocument doc;
     doc["state"] = on ? "ON" : "OFF";
-    doc["color_mode"] = rgb ? (rgbw ? "rgbw" : "rgb") : dim ? "brightness" : "onoff";
+    doc["color_mode"] = rgb ? (cct ? "color_temp" : rgbw ? "rgbw" : "rgb") : dim ? "brightness" : "onoff";
     if (dim) doc["brightness"] = (int)(lv * 255.0f + 0.5f);
-    if (rgb) {
+    if (rgb && cct) {
+      doc["color_temp"] = mired;
+    } else if (rgb) {
       JsonObject k = doc["color"].to<JsonObject>();
       k["r"] = col.r;
       k["g"] = col.g;
@@ -229,13 +239,14 @@ static void onMessage(char* topic, uint8_t* payload, unsigned int len) {
   std::string id = tp.substr(pre.size(), tp.size() - pre.size() - 4);
 
   int dev;
-  bool dim, rgb;
+  bool dim, rgb, cct;
   {
     app::Lock l;
     dev = app::engine.find(id);
     if (dev < 0) return;
     dim = dimmable(app::engine.cfg(dev).type);
-    rgb = app::engine.cfg(dev).type == DT_RGB;
+    cct = app::engine.cfg(dev).cct;
+    rgb = app::engine.cfg(dev).type == DT_RGB && !cct;
   }
   Cmd c{};
   c.kind = Cmd::DEV;
@@ -260,7 +271,11 @@ static void onMessage(char* topic, uint8_t* payload, unsigned int len) {
       if (!k["b"].isNull()) c.color.b = constrain(k["b"].as<int>(), 0, 255);
       if (!k["w"].isNull()) c.color.w = constrain(k["w"].as<int>(), 0, 255);
     }
-    if (c.on == 0) { c.level = -1; c.hasColor = false; }
+    if (cct && !doc["color_temp"].isNull()) {
+      c.hasMired = true;
+      c.mired = constrain(doc["color_temp"].as<int>(), 50, 1000);
+    }
+    if (c.on == 0) { c.level = -1; c.hasColor = false; c.hasMired = false; }
   } else if (msg == "ON") c.on = 1;
   else if (msg == "OFF") c.on = 0;
   else if (msg == "TOGGLE") {

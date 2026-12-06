@@ -30,7 +30,7 @@ void Engine::configure(const std::vector<DevCfg>& devs) {
   for (int o = 0; o < N_OUT; ++o) {
     if (outOwner_[o] < 0) {
       duty_[o] = 0;
-      if (outFn_) outFn_((uint8_t)o, 0, Color(), ctx_);
+      if (outFn_) outFn_((uint8_t)o, 0, Color(), PixOut(), ctx_);
     }
   }
   // Follow-mode switches take the current input state
@@ -150,29 +150,42 @@ void Engine::startRamp(int d, int list, int idx, uint32_t now) {
 }
 
 void Engine::tick(uint32_t now) {
-  // Fades: move what is on the output towards the state, at 100 % per fadeMs
+  // Fades: move what is on the output towards the state, at 100 % per fadeMs.
+  // Sequential effect: grow / shrink the lit part of the strip over seqMs.
   uint32_t dt = lastTick_ ? now - lastTick_ : 0;
   if (dt > 200) dt = 200;
   lastTick_ = now;
   for (size_t d = 0; d < cfg_.size(); ++d) {
     const DevCfg& c = cfg_[d];
-    if (!dimmable(c.type) || !c.fadeMs || !dt) continue;
+    if (!dimmable(c.type) || !dt) continue;
     const DevState& s = st_[d];
     Fx& f = fx_[d];
     bool moved = false;
-    float k = (float)dt / c.fadeMs;
     float tgt = s.on ? s.level : 0.0f;
-    if (f.lv != tgt) {
-      f.lv = f.lv < tgt ? fminf(tgt, f.lv + k) : fmaxf(tgt, f.lv - k);
-      moved = true;
+    if (seqOn(c)) {
+      float rt = f.shown ? 1.0f : 0.0f;
+      if (f.rev != rt) {
+        float kr = (float)dt / c.seqMs;
+        f.rev = f.rev < rt ? fminf(rt, f.rev + kr) : fmaxf(rt, f.rev - kr);
+        if (!f.shown && f.rev <= 0) f.lv = 0;  // fully wiped off: now really dark
+        moved = true;
+      }
+      if (!f.shown) tgt = f.lv;  // hold the brightness while the strip empties
     }
-    if (c.type == DT_RGB) {
-      const float t[4] = {(float)s.color.r, (float)s.color.g, (float)s.color.b, (float)s.color.w};
-      for (int i = 0; i < 4; ++i)
-        if (f.c[i] != t[i]) {
-          f.c[i] = f.c[i] < t[i] ? fminf(t[i], f.c[i] + 255 * k) : fmaxf(t[i], f.c[i] - 255 * k);
-          moved = true;
-        }
+    if (c.fadeMs) {
+      float k = (float)dt / c.fadeMs;
+      if (f.lv != tgt) {
+        f.lv = f.lv < tgt ? fminf(tgt, f.lv + k) : fmaxf(tgt, f.lv - k);
+        moved = true;
+      }
+      if (c.type == DT_RGB) {
+        const float t[4] = {(float)s.color.r, (float)s.color.g, (float)s.color.b, (float)s.color.w};
+        for (int i = 0; i < 4; ++i)
+          if (f.c[i] != t[i]) {
+            f.c[i] = f.c[i] < t[i] ? fminf(t[i], f.c[i] + 255 * k) : fmaxf(t[i], f.c[i] - 255 * k);
+            moved = true;
+          }
+      }
     }
     if (moved) output((int)d);
   }
@@ -207,12 +220,31 @@ void Engine::tick(uint32_t now) {
   }
 }
 
-void Engine::command(int d, int on, float level, const Color* color) {
+Color cctColor(const DevCfg& c, uint16_t mired) {
+  float lo = c.mirCold, hi = c.mirWarm > c.mirCold ? c.mirWarm : c.mirCold + 1;
+  float t = (mired - lo) / (hi - lo);  // 0 = cold .. 1 = warm
+  if (t < 0) t = 0;
+  if (t > 1) t = 1;
+  float m = t > 1 - t ? t : 1 - t;
+  Color k;
+  k.r = (uint8_t)(255 * (1 - t) / m + 0.5f);  // cold
+  k.g = 0;
+  k.b = 0;
+  k.w = (uint8_t)(255 * t / m + 0.5f);        // warm
+  return k;
+}
+
+void Engine::command(int d, int on, float level, const Color* color, int mired) {
   if (d < 0 || d >= (int)cfg_.size()) return;
   DevState& s = st_[d];
-  if (color && cfg_[d].type == DT_RGB) {
+  const DevCfg& c = cfg_[d];
+  if (c.type == DT_RGB && !c.cct && color) {
     s.color = *color;
     if (on < 0 && level < 0) s.on = true;  // picking a colour switches the strip on
+  }
+  if (c.type == DT_RGB && c.cct && mired >= 0) {
+    s.mired = (uint16_t)(mired < c.mirCold ? c.mirCold : mired > c.mirWarm ? c.mirWarm : mired);
+    if (on < 0 && level < 0) s.on = true;  // picking a temperature switches the strip on
   }
   if (level >= 0) {
     if (level > 1) level = 1;
@@ -241,13 +273,33 @@ void Engine::setState(int d, const DevState& s) {
 
 void Engine::apply(int d, bool notify) {
   const DevCfg& c = cfg_[d];
+  if (c.cct) st_[d].color = cctColor(c, st_[d].mired);  // CCT: channels always follow the temperature
   const DevState& s = st_[d];
   Fx& f = fx_[d];
+  const bool seq = seqOn(c);
+  // Sequential effect: switching on fills the strip at full brightness, switching off empties it
+  // (tick() does the animation). Brightness changes while on fade as usual.
+  if (seq && f.init && s.on != f.shown) {
+    f.shown = s.on;
+    if (s.on) {
+      if (f.rev <= 0) {  // starting from dark: colour and brightness straight away
+        f.lv = s.level;
+        f.c[0] = s.color.r; f.c[1] = s.color.g; f.c[2] = s.color.b; f.c[3] = s.color.w;
+      }
+      output(d);
+    }
+    if (notify && chFn_) chFn_(d, ctx_);
+    return;
+  }
   // Switches, fade = 0 and the very first apply after configure() jump straight to the state.
   // Otherwise tick() fades the output; the state (HA, web) changes at once.
   if (c.type == DT_SWITCH || !c.fadeMs || !f.init) {
-    f.lv = s.on ? (c.type == DT_SWITCH ? 1.0f : s.level) : 0.0f;
+    if (!seq || s.on || !f.init) f.lv = s.on ? (c.type == DT_SWITCH ? 1.0f : s.level) : 0.0f;
     f.c[0] = s.color.r; f.c[1] = s.color.g; f.c[2] = s.color.b; f.c[3] = s.color.w;
+    if (!f.init) {
+      f.shown = s.on;
+      f.rev = (!seq || s.on) ? 1.0f : 0.0f;
+    }
     f.init = true;
     output(d);
   }
@@ -272,6 +324,11 @@ void Engine::output(int d) {
       k.r = (uint8_t)(f.c[0] + 0.5f); k.g = (uint8_t)(f.c[1] + 0.5f);
       k.b = (uint8_t)(f.c[2] + 0.5f); k.w = (uint8_t)(f.c[3] + 0.5f);
     }
-    if (outFn_) outFn_(c.out, duty, k, ctx_);
+    PixOut p;
+    if (seqOn(c)) {
+      p.reveal = f.rev;
+      p.mode = c.seq;
+    }
+    if (outFn_) outFn_(c.out, duty, k, p, ctx_);
   }
 }

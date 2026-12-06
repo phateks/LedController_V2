@@ -21,7 +21,7 @@ Placa are **două ieșiri**, iar din interfață alegi pe care o folosești:
 | Funcție | Pe scurt |
 |---|---|
 | MOSFET | PWM 100 – 20000 Hz, până la 13 biți. Curbă gamma, ieșire minimă și maximă. Poate fi și comutator simplu on/off. |
-| Bandă digitală | 1 – 1000 de pixeli, WS2811 (800 kHz sau 400 kHz), WS2812/WS2812B, SK6812 RGBW, orice ordine a culorilor. Toată banda o singură culoare. Luminozitate maximă reglabilă (limitează curentul). |
+| Bandă digitală | 1 – 1000 de pixeli, WS2811 (800 kHz sau 400 kHz), WS2812/WS2812B, SK6812 RGBW, orice ordine a culorilor. Toată banda o singură culoare, aprindere/stingere secvențială opțională (pixel cu pixel). Luminozitate maximă reglabilă (limitează curentul). |
 | Butoane | 2 intrări pe J1. Apăsare scurtă = aprinde/stinge, apăsare lungă = dimming. Dimmer cu 2 butoane sau cu 1 buton. Butonul **Învață** recunoaște singur butonul apăsat. |
 | Rețea | WiFi, DHCP sau IP fix. AP de configurare la prima pornire și când rețeaua lipsește 60 s. |
 | Home Assistant | MQTT discovery: o `light` pe fiecare ieșire, plus IP, uptime, semnal WiFi, ieșirile folosite și un buton Restart. |

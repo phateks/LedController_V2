@@ -17,6 +17,8 @@ struct Cmd {
   float level;    // <0 keep, 0..1
   bool hasColor;  // DEV on an RGB strip: color is valid
   Color color;
+  bool hasMired;  // DEV on a CCT strip: mired is valid
+  uint16_t mired;
   uint8_t out;    // RAW_OUT: output linear index (only for unbound outputs)
   float duty;     // RAW_OUT (PIX: white at this brightness)
 };

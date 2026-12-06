@@ -1,4 +1,5 @@
 #include "config.h"
+#include <algorithm>
 #include <set>
 #include <stdio.h>
 #include <stdlib.h>
@@ -144,11 +145,28 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       std::string ch = str(ou["chip"]);
       if (!parseChip(ch, c.out.chip)) { err = "Tip cip necunoscut '" + ch + "'"; return false; }
     }
+    if (!ou["type"].isNull()) {
+      std::string t = str(ou["type"]);
+      if (t == "rgb") c.out.type = STRIP_RGB;
+      else if (t == "cct") c.out.type = STRIP_CCT;
+      else { err = "Tip LED-uri necunoscut '" + t + "'"; return false; }
+    }
+    if (!ou["warmK"].isNull()) c.out.warmK = clampv<int>(ou["warmK"].as<int>(), 1500, 4500);
+    if (!ou["coldK"].isNull()) c.out.coldK = clampv<int>(ou["coldK"].as<int>(), 4000, 10000);
+    if (c.out.coldK <= c.out.warmK) { err = "Temperatura LED-ului rece trebuie să fie mai mare decât a celui cald"; return false; }
     if (!ou["order"].isNull()) c.out.order = str(ou["order"]);
     for (char& ch : c.out.order) ch = (char)toupper((unsigned char)ch);
+  }
+  if (!ou.isNull() && c.out.type == STRIP_CCT) {
+    if (chipRgbw(c.out.chip)) { err = "SK6812 e RGBW: pentru alb cald + rece alege WS2811 / WS2812"; return false; }
+    std::string o = c.out.order;
+    std::sort(o.begin(), o.end());
+    if (o != "CWX") { err = "Ordine canale invalidă '" + c.out.order + "' (ex. WCX: cald, rece, liber)"; return false; }
+  } else if (!ou.isNull()) {
     bool rgbw = chipRgbw(c.out.chip);
     if (rgbw && c.out.order.size() == 3) c.out.order += "W";        // switched RGB -> RGBW chip
-    if (!rgbw && c.out.order.size() == 4) c.out.order.erase(c.out.order.find('W'), 1);
+    if (!rgbw && c.out.order.size() == 4 && c.out.order.find('W') != std::string::npos)
+      c.out.order.erase(c.out.order.find('W'), 1);
     if (!validOrder(c.out.order, rgbw)) {
       err = std::string("Ordine culori invalidă '") + c.out.order + "' (ex. " + (rgbw ? "GRBW" : "GRB") + ")";
       return false;
@@ -209,11 +227,28 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       if (dc.maxPct <= dc.minPct) { err = dc.id + ": max trebuie să fie mai mare decât min"; return false; }
       dc.gamma = clampv<float>(d["gamma"] | 2.0f, 0.3f, 4.0f);
       dc.fadeMs = clampv<int>(d["fade"] | 1000, 0, 10000);
+      if (dc.type == DT_RGB) {
+        std::string sq = str(d["seq"], "none");
+        if (sq == "none") dc.seq = SEQ_NONE;
+        else if (sq == "start") dc.seq = SEQ_START;
+        else if (sq == "end") dc.seq = SEQ_END;
+        else if (sq == "center") dc.seq = SEQ_CENTER;
+        else if (sq == "edges") dc.seq = SEQ_EDGES;
+        else { err = dc.id + ": efect secvențial necunoscut '" + sq + "'"; return false; }
+        dc.seqMs = clampv<int>(d["seqMs"] | 700, 50, 10000);
+      }
       if (dc.type == DT_RGB) dc.minPct = 0;  // pixels have their own resolution, no offset needed
       dc.restore = d["restore"] | true;
       c.devs.push_back(dc);
     }
   }
+  // The digital strip's LED type belongs to the output: copy it into the device(s) on PIX
+  for (DevCfg& d : c.devs)
+    if (d.type == DT_RGB) {
+      d.cct = c.out.type == STRIP_CCT;
+      d.mirCold = (uint16_t)(1000000UL / c.out.coldK);
+      d.mirWarm = (uint16_t)(1000000UL / c.out.warmK);
+    }
   // A device left on an output that was just switched off (outputs changed without the device list)
   char nb[8];
   for (const DevCfg& d : c.devs)
@@ -265,6 +300,9 @@ void configToJson(const Config& c, JsonObject j, bool redact) {
   ou["leds"] = c.out.leds;
   ou["chip"] = chipName(c.out.chip);
   ou["order"] = c.out.order;
+  ou["type"] = c.out.type == STRIP_CCT ? "cct" : "rgb";
+  ou["warmK"] = c.out.warmK;
+  ou["coldK"] = c.out.coldK;
 
   char buf[8];
   JsonArray ds = j["devices"].to<JsonArray>();
@@ -286,6 +324,11 @@ void configToJson(const Config& c, JsonObject j, bool redact) {
       o["max"] = d.maxPct;
       o["gamma"] = d.gamma;
       o["fade"] = d.fadeMs;
+      if (d.type == DT_RGB) {
+        static const char* SQ[] = {"none", "start", "end", "center", "edges"};
+        o["seq"] = SQ[d.seq <= SEQ_EDGES ? d.seq : 0];
+        o["seqMs"] = d.seqMs;
+      }
     } else {
       o["mode"] = d.mode == SW_LATCH ? "latch" : d.mode == SW_FOLLOW ? "follow" : "push";
       o["ha"] = d.haLight ? "light" : "switch";

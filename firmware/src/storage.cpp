@@ -60,6 +60,7 @@ void saveStates() {
       if (c.type == DT_RGB) {
         const Color& k = engine.state(i).color;
         a.add(k.r); a.add(k.g); a.add(k.b); a.add(k.w);
+        a.add(engine.state(i).mired);
       }
     }
   }
@@ -91,6 +92,7 @@ void restoreStates() {
       st.color.r = a[2].as<int>(); st.color.g = a[3].as<int>();
       st.color.b = a[4].as<int>(); st.color.w = a[5].as<int>();
     }
+    if (a.size() >= 7) st.mired = a[6].as<int>();
     engine.setState(i, st);
   }
 }

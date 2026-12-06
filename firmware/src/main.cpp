@@ -85,7 +85,7 @@ bool applyConfigJson(JsonVariantConst j, std::string& err, bool& needReboot) {
 }  // namespace app
 
 // ---------------------------------------------------------------- I/O task
-static void onOut(uint8_t out, float duty, const Color& c, void*) { hal::setOutput(out, duty, c); }
+static void onOut(uint8_t out, float duty, const Color& c, const PixOut& p, void*) { hal::setOutput(out, duty, c, p); }
 static void onChange(int d, void*) {
   if (d >= 0 && d < 31) app::devDirty |= (1u << d);
 }
@@ -101,7 +101,7 @@ static void ioTask(void*) {
       Cmd c;
       while (xQueueReceive(app::cmdQ, &c, 0) == pdTRUE) {
         if (c.kind == Cmd::DEV) {
-          app::engine.command(c.dev, c.on, c.level, c.hasColor ? &c.color : nullptr);
+          app::engine.command(c.dev, c.on, c.level, c.hasColor ? &c.color : nullptr, c.hasMired ? (int)c.mired : -1);
         } else if (c.out < N_OUT && app::engine.deviceForOutput(c.out) < 0 &&
                    outputEnabled(c.out, app::cfg.out.sel)) {
           app::rawDuty[c.out] = constrain(c.duty, 0.0f, 1.0f);

@@ -12,7 +12,8 @@ static int fails = 0;
 static float outs[N_OUT];
 static Color cols[N_OUT];
 static int changes = 0;
-static void onOut(uint8_t o, float d, const Color& c, void*) { outs[o] = d; cols[o] = c; }
+static PixOut seqs[N_OUT];
+static void onOut(uint8_t o, float d, const Color& c, const PixOut& p, void*) { outs[o] = d; cols[o] = c; seqs[o] = p; }
 static void onCh(int, void*) { ++changes; }
 
 struct Sim {
@@ -138,6 +139,80 @@ int main() {
     CHECK(cols[OUT_PIX] == blue);
   }
 
+  // ---- sequential on / off (follow me) on the digital strip
+  {
+    DevCfg p; p.id = "s"; p.type = DT_RGB; p.out = OUT_PIX; p.inA = {0}; p.gamma = 1.0f; p.fadeMs = 1000;
+    p.seq = SEQ_START; p.seqMs = 1000;
+    Sim q({p});
+    Color red; red.r = 255; red.g = 0; red.b = 0;
+    q.e.command(0, 1, 0.8f, &red);         // on: full brightness + colour at once, strip fills
+    CHECK(near(outs[OUT_PIX], 0.8f) && cols[OUT_PIX] == red && seqs[OUT_PIX].mode == SEQ_START && seqs[OUT_PIX].reveal < 0.05f);
+    q.step(500);
+    CHECK(seqs[OUT_PIX].reveal > 0.4f && seqs[OUT_PIX].reveal < 0.6f && near(outs[OUT_PIX], 0.8f));
+    q.step(600);
+    CHECK(near(seqs[OUT_PIX].reveal, 1.0f));
+    q.e.command(0, -1, 0.4f);              // level change while on: normal fade, strip stays full
+    q.step(500);
+    CHECK(near(outs[OUT_PIX], 0.4f) && near(seqs[OUT_PIX].reveal, 1.0f));
+    q.e.command(0, 0, -1);                 // off: strip empties at the same brightness, then dark
+    q.step(500);
+    CHECK(!q.e.state(0).on && near(outs[OUT_PIX], 0.4f) && seqs[OUT_PIX].reveal > 0.4f && seqs[OUT_PIX].reveal < 0.6f);
+    q.step(600);
+    CHECK(outs[OUT_PIX] == 0 && seqs[OUT_PIX].reveal <= 0.0f);
+    q.press(0, 100);                       // button on: fills again with the remembered colour / level
+    q.step(1100);
+    CHECK(q.e.state(0).on && near(outs[OUT_PIX], 0.4f) && cols[OUT_PIX] == red && near(seqs[OUT_PIX].reveal, 1.0f));
+    q.e.command(0, 0, -1);                 // off half-way, then on again: grows back from where it was
+    q.step(300);
+    float r1 = seqs[OUT_PIX].reveal;
+    q.e.command(0, 1, -1);
+    q.step(100);
+    CHECK(r1 > 0.6f && r1 < 0.8f && seqs[OUT_PIX].reveal > r1);
+    // no effect: whole strip, reveal always 1
+    DevCfg n; n.id = "n"; n.type = DT_RGB; n.out = OUT_PIX; n.fadeMs = 0;
+    Sim z({n});
+    z.e.command(0, 1, 1.0f);
+    CHECK(seqs[OUT_PIX].mode == SEQ_NONE && near(seqs[OUT_PIX].reveal, 1.0f) && outs[OUT_PIX] > 0.99f);
+  }
+
+  // ---- CCT strip (warm + cold white): temperature -> channel levels, commands, fade / seq still work
+  {
+    DevCfg p; p.id = "c"; p.type = DT_RGB; p.out = OUT_PIX; p.gamma = 1.0f; p.fadeMs = 0;
+    p.cct = true; p.mirCold = 154; p.mirWarm = 370;   // 6500 K .. 2700 K
+    Color k = cctColor(p, 370);
+    CHECK(k.w == 255 && k.r == 0);                      // fully warm
+    k = cctColor(p, 154);
+    CHECK(k.r == 255 && k.w == 0);                      // fully cold
+    k = cctColor(p, 262);
+    CHECK(k.r == 255 && k.w == 255);                    // middle: both LEDs on
+    k = cctColor(p, 316);                               // 3/4 warm: warm full, cold 1/3
+    CHECK(k.w == 255 && k.r > 75 && k.r < 95);
+    CHECK(cctColor(p, 50).r == 255 && cctColor(p, 900).w == 255);  // clamped
+    Sim q({p});
+    q.e.command(0, -1, -1, nullptr, 370);               // picking a temperature switches on
+    CHECK(q.e.state(0).on && q.e.state(0).mired == 370 && cols[OUT_PIX].w == 255 && cols[OUT_PIX].r == 0 && outs[OUT_PIX] > 0.99f);
+    q.e.command(0, -1, -1, nullptr, 100);               // out of range -> coldest
+    CHECK(q.e.state(0).mired == 154 && cols[OUT_PIX].r == 255 && cols[OUT_PIX].w == 0);
+    Color red; red.r = 255; red.g = 0; red.b = 0; red.w = 0;
+    q.e.command(0, -1, -1, &red);                       // RGB colour ignored on a CCT strip
+    CHECK(cols[OUT_PIX].r == 255 && cols[OUT_PIX].w == 0 && q.e.state(0).mired == 154);
+    // restore after power loss: colour channels follow the stored temperature
+    DevState st; st.on = true; st.level = 0.5f; st.mired = 370;
+    q.e.setState(0, st);
+    CHECK(cols[OUT_PIX].w == 255 && cols[OUT_PIX].r == 0 && near(outs[OUT_PIX], 0.5f));
+    // with fade: temperature changes cross-fade the two channels
+    DevCfg f = p; f.fadeMs = 1000;
+    Sim z({f});
+    z.e.command(0, 1, 1.0f, nullptr, 154);
+    z.step(1100);
+    CHECK(cols[OUT_PIX].r == 255 && cols[OUT_PIX].w == 0);
+    z.e.command(0, -1, -1, nullptr, 370);
+    z.step(500);
+    CHECK(cols[OUT_PIX].r > 100 && cols[OUT_PIX].r < 155 && cols[OUT_PIX].w > 100 && cols[OUT_PIX].w < 155);
+    z.step(600);
+    CHECK(cols[OUT_PIX].r == 0 && cols[OUT_PIX].w == 255);
+  }
+
   // ---- switch on the MOSFET
   {
     DevCfg d; d.fadeMs = 0; d.id = "sw"; d.type = DT_SWITCH; d.out = OUT_MOS; d.inA = {0, 1}; d.mode = SW_PUSH;
@@ -173,6 +248,26 @@ int main() {
     CHECK(!parse(R"({"outputs":{"order":"GGB"}})", c, err));
     CHECK(!parse(R"({"outputs":{"chip":"apa102"}})", c, err));
     CHECK(!parse(R"({"outputs":{"use":"none"}})", c, err));
+    CHECK(parse(R"({"devices":[{"id":"a","out":"PIX","seq":"center","seqMs":20}]})", c, err) && c.devs[0].seq == SEQ_CENTER && c.devs[0].seqMs == 50);
+    CHECK(parse(R"({"devices":[{"id":"a","out":"PIX"}]})", c, err) && c.devs[0].seq == SEQ_NONE && c.devs[0].seqMs == 700);
+    CHECK(!parse(R"({"devices":[{"id":"a","out":"PIX","seq":"spiral"}]})", c, err));
+    // CCT strip config
+    CHECK(parse(R"({"outputs":{"type":"cct","order":"wcx","warmK":3000,"coldK":6000},"devices":[{"id":"a","out":"PIX"}]})", c, err));
+    CHECK(c.out.type == STRIP_CCT && c.out.order == "WCX" && c.devs[0].cct && c.devs[0].mirWarm == 333 && c.devs[0].mirCold == 166);
+    CHECK(!outRgbw(c.out));
+    CHECK(!parse(R"({"outputs":{"type":"cct","order":"GRB"}})", c, err));                 // RGB order on a CCT strip
+    CHECK(!parse(R"({"outputs":{"type":"cct","order":"WCX","chip":"sk6812"}})", c, err)); // RGBW chip
+    CHECK(!parse(R"({"outputs":{"type":"cct","order":"WCX","warmK":4000,"coldK":4000}})", c, err));
+    CHECK(!parse(R"({"outputs":{"type":"hsv"}})", c, err));
+    CHECK(parse(R"({"outputs":{"type":"rgb","order":"GRB"},"devices":[{"id":"a","out":"PIX"}]})", c, err) && !c.devs[0].cct);
+    {
+      Config o2;                                         // only the outputs change: device on PIX follows
+      o2.devs = defaultDevices(SEL_BOTH);
+      CHECK(parse(R"({"outputs":{"type":"cct","order":"CWX"}})", c, err, o2) && c.devs[1].cct && !c.devs[0].cct);
+      JsonDocument rt;
+      configToJson(c, rt.to<JsonObject>(), false);
+      CHECK(rt["outputs"]["type"] == "cct" && rt["outputs"]["order"] == "CWX" && rt["outputs"]["warmK"] == 2700);
+    }
     // inputs
     CHECK(!parse(R"({"devices":[{"id":"a","out":"MOS","in":["IN3"]}]})", c, err));
     CHECK(!parse(R"({"devices":[{"id":"a","out":"MOS","in":["IN1"],"in2":["IN1"]}]})", c, err));

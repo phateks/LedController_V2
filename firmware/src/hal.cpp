@@ -82,6 +82,7 @@ static bool pixBusy_ = false;
 static uint32_t pixLast_ = 0;
 static float pixDuty_ = 0;
 static Color pixColor_;
+static PixOut pixSeq_;
 static uint8_t pixWire_[4] = {0xFF, 0xFF, 0xFF, 0xFF};  // last pixel pattern written into buf_
 
 static void pixStop() {
@@ -105,11 +106,12 @@ static void pixSetup(const OutCfg& o) {
   pixStop();
   if (!(sel_ & SEL_PIX)) return;
 
-  bpp_ = chipRgbw(o.chip) ? 4 : 3;
+  bpp_ = outRgbw(o) ? 4 : 3;
   for (int k = 0; k < 4; ++k) slot_[k] = -1;
   for (size_t k = 0; k < o.order.size() && k < bpp_; ++k) {
     char c = o.order[k];
-    slot_[k] = c == 'R' ? 0 : c == 'G' ? 1 : c == 'B' ? 2 : 3;
+    // R G B W = colour channels; CCT strips: C = cold (carried in r), W = warm (in w), X = unused
+    slot_[k] = c == 'R' || c == 'C' ? 0 : c == 'G' ? 1 : c == 'B' ? 2 : c == 'W' ? 3 : -1;
   }
   leds_ = o.leds;
   bufLen_ = (size_t)leds_ * bpp_;
@@ -162,10 +164,24 @@ static void pixFlush(uint32_t now) {
     if (o == 0 && v > 0 && pixDuty_ > 0) o = 1;  // lowest dim step stays visible
     px[k] = o > 255 ? 255 : (uint8_t)o;
   }
-  if (memcmp(px, pixWire_, bpp_) != 0) {
-    for (size_t i = 0; i < bufLen_; i += bpp_) memcpy(buf_ + i, px, bpp_);
-    memcpy(pixWire_, px, bpp_);
+  // Lit part of the strip (sequential on/off effect); everything else dark
+  const int n = leds_;
+  const float r = pixSeq_.reveal < 0 ? 0 : pixSeq_.reveal > 1 ? 1 : pixSeq_.reveal;
+  const int lit = (int)(r * n + 0.5f);
+  const float half = n / 2.0f, mid = (n - 1) / 2.0f;
+  static const uint8_t ZERO[4] = {0, 0, 0, 0};
+  for (int i = 0; i < n; ++i) {
+    bool on;
+    switch (pixSeq_.mode) {
+      case SEQ_START:  on = i < lit; break;
+      case SEQ_END:    on = i >= n - lit; break;
+      case SEQ_CENTER: on = fabsf(i - mid) < r * half; break;          // middle -> both ends
+      case SEQ_EDGES:  on = fabsf(i - mid) >= (1.0f - r) * half; break;  // both ends -> middle
+      default:         on = true;
+    }
+    memcpy(buf_ + (size_t)i * bpp_, on ? px : ZERO, bpp_);
   }
+  memcpy(pixWire_, px, bpp_);
   rmt_transmit_config_t txc = {};
   txc.loop_count = 0;
   if (rmt_transmit(ch_, enc_, buf_, bufLen_, &txc) == ESP_OK) {
@@ -220,15 +236,17 @@ void poll(uint32_t) {
 const bool* inputs() { return deb_; }
 
 // ---------------------------------------------------------------- outputs
-void setOutput(uint8_t out, float duty, const Color& c) {
+void setOutput(uint8_t out, float duty, const Color& c, const PixOut& p) {
   if (duty < 0) duty = 0;
   if (duty > 1) duty = 1;
   if (out == OUT_MOS) {
     mosDuty_ = duty;
   } else if (out == OUT_PIX) {
-    if (duty != pixDuty_ || !(c == pixColor_)) pixDirty_ = true;
+    if (duty != pixDuty_ || !(c == pixColor_) || p.reveal != pixSeq_.reveal || p.mode != pixSeq_.mode)
+      pixDirty_ = true;
     pixDuty_ = duty;
     pixColor_ = c;
+    pixSeq_ = p;
   }
 }
 
