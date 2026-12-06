@@ -37,3 +37,6 @@ fp-info-cache
 # Local project settings
 *.kicad_prl
 production/netlist.ipc
+
+# Claude working files
+Claude outputs/

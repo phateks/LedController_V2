@@ -4,6 +4,7 @@
 #include <NetworkClientSecure.h>
 #include <Update.h>
 #include <mbedtls/sha256.h>
+#include <memory>
 #include <string>
 #include "app.h"
 #include "net.h"
@@ -69,7 +70,7 @@ static std::string verOf(const std::string& tag) {
 }
 
 // ------------------------------------------------------------------ check
-static void checkTask(void*) {
+static void doCheck() {
   NetworkClientSecure cli;
   cli.setCACertBundle(crt_bundle_start, crt_bundle_end - crt_bundle_start);
   cli.setTimeout(15);
@@ -86,7 +87,6 @@ static void checkTask(void*) {
                      : std::string(T("GitHub nu răspunde: ", "GitHub not reachable: ")) +
                            (code < 0 ? http.errorToString(code).c_str() : ("HTTP " + std::to_string(code)).c_str()));
     http.end();
-    vTaskDelete(nullptr);
     return;
   }
 
@@ -105,7 +105,6 @@ static void checkTask(void*) {
   if (len > 65536) {
     fail(T("Răspuns GitHub prea mare", "GitHub answer too large"));
     http.end();
-    vTaskDelete(nullptr);
     return;
   }
   String body = http.getString();
@@ -115,7 +114,6 @@ static void checkTask(void*) {
   if (de) {
     fail(std::string(T("Răspuns GitHub invalid: ", "Invalid GitHub answer: ")) + de.c_str() + " (" +
          std::to_string(body.length()) + "/" + std::to_string(len) + " B)");
-    vTaskDelete(nullptr);
     return;
   }
 
@@ -138,7 +136,6 @@ static void checkTask(void*) {
   }
   if (tag.empty() || url.empty()) {
     fail(T("Release-ul nu are fișierul OTA (.bin)", "The release has no OTA file (.bin)"));
-    vTaskDelete(nullptr);
     return;
   }
 
@@ -165,7 +162,6 @@ static void checkTask(void*) {
     st_ = cmpVersion(ver.c_str(), FW_VERSION) > 0 ? AVAILABLE : UP_TO_DATE;
   }
   Serial.printf("[gh] latest %s (installed %s), %u bytes\n", ver.c_str(), FW_VERSION, (unsigned)size);
-  vTaskDelete(nullptr);
 }
 
 // ------------------------------------------------------------------ install
@@ -179,7 +175,7 @@ static std::string hex(const uint8_t* b, size_t n) {
   return s;
 }
 
-static void installTask(void*) {
+static void doInstall() {
   std::string url, sha;
   uint32_t size;
   {
@@ -188,19 +184,31 @@ static void installTask(void*) {
     sha = sha_;
     size = size_;
   }
-  NetworkClientSecure cli;
-  cli.setCACertBundle(crt_bundle_start, crt_bundle_end - crt_bundle_start);
-  cli.setTimeout(20);
+  // Redirects are followed by hand, with a fresh TLS client per hop: HTTPClient's own
+  // redirect reuses the client, and Arduino-ESP32 drops the CA bundle on reconnect, so the
+  // second handshake (release-assets.githubusercontent.com) failed with "connection refused".
+  std::unique_ptr<NetworkClientSecure> cli;
   HTTPClient http;
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);  // github.com -> release-assets.githubusercontent.com
-  http.setTimeout(20000);
-  http.setUserAgent("LedController/" FW_VERSION);
-  int code = http.begin(cli, url.c_str()) ? http.GET() : -1;
+  int code = -1;
+  for (int hop = 0; hop < 4; hop++) {
+    cli.reset(new NetworkClientSecure());
+    cli->setCACertBundle(crt_bundle_start, crt_bundle_end - crt_bundle_start);
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    http.setTimeout(20000);
+    http.setUserAgent("LedController/" FW_VERSION);
+    code = http.begin(*cli, url.c_str()) ? http.GET() : -1;
+    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+      url = http.getLocation().c_str();
+      http.end();
+      Serial.printf("[gh] redirect -> %.60s...\n", url.c_str());
+      continue;
+    }
+    break;
+  }
   if (code != 200) {
     fail(std::string(T("Descărcare eșuată: ", "Download failed: ")) +
          (code < 0 ? http.errorToString(code).c_str() : ("HTTP " + std::to_string(code)).c_str()));
     http.end();
-    vTaskDelete(nullptr);
     return;
   }
   int len = http.getSize();
@@ -208,7 +216,6 @@ static void installTask(void*) {
   if (!size || !Update.begin(size, U_FLASH)) {
     fail(std::string(T("Nu pot începe actualizarea: ", "Cannot start the update: ")) + Update.errorString());
     http.end();
-    vTaskDelete(nullptr);
     return;
   }
   {
@@ -248,12 +255,10 @@ static void installTask(void*) {
   if (!e.empty()) {
     Update.abort();
     fail(std::string(T("Actualizare oprită, firmware-ul vechi rămâne: ", "Update stopped, the old firmware stays: ")) + e);
-    vTaskDelete(nullptr);
     return;
   }
   if (!Update.end(true)) {
     fail(std::string(T("Imagine respinsă: ", "Image rejected: ")) + Update.errorString());
-    vTaskDelete(nullptr);
     return;
   }
   Serial.printf("[gh] installed %u bytes, sha256 %s, restarting\n", (unsigned)got, sha.empty() ? "(not published)" : "ok");
@@ -262,6 +267,17 @@ static void installTask(void*) {
     st_ = DONE;
   }
   app::requestReboot(3000);
+}
+
+// The work runs in a plain function so every HTTPClient / TLS / String destructor runs
+// before the task deletes itself (vTaskDelete does not unwind the stack: objects left on
+// it leaked ~40 kB per attempt, and the next try failed with "not enough memory").
+static void checkTask(void*) {
+  doCheck();
+  vTaskDelete(nullptr);
+}
+static void installTask(void*) {
+  doInstall();
   vTaskDelete(nullptr);
 }
 
