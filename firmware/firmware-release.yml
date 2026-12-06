@@ -2,8 +2,10 @@
 #
 # Release:   git tag fw-v1.0.1 && git push origin fw-v1.0.1
 #            -> builds, creates the release "Firmware 1.0.1" with:
-#               led_controller-1.0.1.bin          (OTA: web UI "Actualizare firmware" / pio ..._ota)
+#               led_controller-1.0.1.bin          (OTA: web UI "Firmware update" / pio ..._ota)
 #               led_controller-1.0.1-factory.bin  (full image for a new board, flash at 0x0)
+#            Release text = the messages of the commits since the previous fw-v* tag that touch
+#            firmware/ or this workflow (subject + description), then the install instructions.
 # Test only: Actions -> "Firmware release" -> Run workflow (builds, no release, files as artifact)
 #
 # The version shown in the web UI / Home Assistant is taken from the tag
@@ -26,6 +28,8 @@ jobs:
         working-directory: firmware
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history + tags, for the list of changes
 
       - name: Version from tag
         id: ver
@@ -83,16 +87,33 @@ jobs:
           name: led_controller-${{ steps.ver.outputs.version }}
           path: firmware/dist/*
 
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/fw-v')
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          PREV=$(git describe --tags --abbrev=0 --match 'fw-v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          RANGE="${PREV:+$PREV..}${GITHUB_REF_NAME}"
+          echo "Changes in $RANGE"
+          N="$RUNNER_TEMP/notes.md"
+          {
+            echo "### Modificări"
+            # commit subject as a bullet, the description indented under it; automatic trailers left out
+            CHG=$(git log --no-merges --reverse --format='- %s%n%w(0,2,2)%b' "$RANGE" -- . ../.github \
+                  | grep -viE '^\s*(Co-Authored-By|Claude-Session|Signed-off-by):' | sed '/^\s*$/d')
+            if [ -n "$CHG" ]; then echo "$CHG"; else echo "- (nicio modificare în firmware)"; fi
+            echo
+            echo "### Instalare"
+            echo "- **Placă deja cu acest firmware:** interfața web → **System → Firmware update** (Sistem → Actualizare firmware) → \`led_controller-$VER.bin\`. Configurația se păstrează."
+            echo "- **Placă nouă (adaptor USB-serial pe J5, BOOT + EN):** \`led_controller-$VER-factory.bin\` la adresa \`0x0\`, de exemplu cu"
+            echo "  \`esptool --chip esp32c3 write-flash 0x0 led_controller-$VER-factory.bin\`"
+            echo "  sau din browser cu https://espressif.github.io/esptool-js/"
+          } > "$N"
+          cat "$N"
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/fw-v')
         uses: softprops/action-gh-release@v2
         with:
           name: Firmware ${{ steps.ver.outputs.version }}
-          generate_release_notes: true
           files: firmware/dist/*
-          body: |
-            ### Instalare
-            - **Placă deja cu acest firmware:** interfața web → **Sistem → Actualizare firmware** → `led_controller-${{ steps.ver.outputs.version }}.bin`. Configurația se păstrează.
-            - **Placă nouă (adaptor USB-serial pe J5, BOOT + EN):** `led_controller-${{ steps.ver.outputs.version }}-factory.bin` la adresa `0x0`, de exemplu cu
-              `esptool --chip esp32c3 write-flash 0x0 led_controller-${{ steps.ver.outputs.version }}-factory.bin`
-              sau din browser cu https://espressif.github.io/esptool-js/
+          body_path: ${{ runner.temp }}/notes.md
