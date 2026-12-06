@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
+#include <esp_wifi.h>
 
 namespace net {
 
@@ -40,6 +41,12 @@ static void stopAP() {
 
 static void onEvent(arduino_event_id_t ev, arduino_event_info_t) {
   switch (ev) {
+    case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+      // Like ESPHome power_save_mode: NONE + output_power: 20dB. Re-applied on every (re)connect:
+      // with modem sleep the AP holds packets for us until we wake -> HA commands 1-3 s late on a weak link.
+      esp_wifi_set_ps(WIFI_PS_NONE);
+      esp_wifi_set_max_tx_power(80);  // 0.25 dBm units -> 20 dBm (clamped to what the chip allows)
+      break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
       gotIp_ = true;
       gotIpAt_ = millis();
@@ -84,7 +91,9 @@ void begin(const NetCfg& c, const SysCfg& s, bool setup) {
   if (st) WiFi.config(ip, gw, mask, dns);
   WiFi.setAutoReconnect(true);
   WiFi.begin(c.ssid.c_str(), c.pass.c_str());
-  WiFi.setSleep(false);  // no modem sleep: commands from HA arrive without the 100-300 ms beacon delay
+  WiFi.setSleep(false);  // no modem sleep: commands from HA arrive without the beacon delay
+  esp_wifi_set_ps(WIFI_PS_NONE);
+  esp_wifi_set_max_tx_power(80);  // 20 dBm, as the old ESPHome config of this board
   Serial.printf("[net] WiFi connecting to '%s'\n", c.ssid.c_str());
 }
 
@@ -129,6 +138,16 @@ String ip() {
 
 const char* modeName() { return setup_ ? "setup" : "wifi"; }
 int rssi() { return gotIp_ ? WiFi.RSSI() : 0; }
+
+int txPowerQdbm() {
+  int8_t p = 0;
+  return esp_wifi_get_max_tx_power(&p) == ESP_OK ? p : -1;
+}
+
+bool powerSave() {
+  wifi_ps_type_t t = WIFI_PS_NONE;
+  return esp_wifi_get_ps(&t) == ESP_OK && t != WIFI_PS_NONE;
+}
 String mac() { return WiFi.macAddress(); }
 
 void startScan() {

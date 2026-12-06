@@ -406,7 +406,7 @@ function renderStatus(){if(!ST)return;
   $('chipTable').innerHTML='<tr><td>GPIO5</td><td>MOSFET (J4 DIM-)</td><td class="'+(ST.mos?'okc':'mute')+'">'+(ST.mos?ST.pwmHz+' Hz · '+ST.pwmBits+' bit':L('dezactivat','disabled'))+'</td></tr>'+
     '<tr><td>GPIO4</td><td>'+L('Bandă digitală','Digital strip')+' (J3 DATA)</td><td class="'+(!ST.pix?'mute':ST.pixOk?'okc':'err')+'">'+(!ST.pix?L('dezactivată','disabled'):ST.pixOk?ST.leds+L(' pixeli',' pixels'):L('eroare driver RMT','RMT driver error'))+'</td></tr>'+
     '<tr><td>GPIO6 / 7</td><td>'+L('Butoane','Buttons')+' IN1 / IN2 (J1)</td><td class="okc">'+L('pull-up intern','internal pull-up')+'</td></tr>';
-  $('sysInfo').textContent='Firmware '+ST.fw+' · ID '+ST.uid+' · MAC '+ST.mac+' · uptime '+fmtUp(ST.up)+L(' · RAM liber ',' · free RAM ')+Math.round(ST.heap/1024)+' kB'}
+  $('sysInfo').textContent='Firmware '+ST.fw+' · ID '+ST.uid+' · MAC '+ST.mac+(ST.txp>0?' · WiFi '+(ST.txp/4).toFixed(1)+' dBm TX, '+(ST.ps?L('economie energie PORNITĂ','power save ON'):L('fără economie energie','no power save')):'')+' · uptime '+fmtUp(ST.up)+L(' · RAM liber ',' · free RAM ')+Math.round(ST.heap/1024)+' kB'}
 function fmtUp(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+L('z ','d '):'')+h+'h '+m+'m'}
 
 // ---------------------------------------------------------------- websocket

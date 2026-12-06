@@ -74,6 +74,8 @@ static void statusInfo(JsonObject o) {
   o["ap"] = net::apActive();
   o["apSsid"] = net::apSsid();
   o["rssi"] = net::rssi();
+  o["txp"] = net::txPowerQdbm();
+  o["ps"] = net::powerSave();
   o["mac"] = net::mac();
   o["mqtt"] = mqtt::stateText();
   o["up"] = millis() / 1000;
