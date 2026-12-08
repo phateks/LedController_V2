@@ -27,8 +27,11 @@ enum SeqMode : uint8_t { SEQ_NONE = 0, SEQ_START = 1, SEQ_END = 2, SEQ_CENTER = 
 
 // What the strip shows besides colour / brightness: the lit part of the strip (sequential effect)
 struct PixOut {
-  float reveal = 1.0f;      // 0..1 share of the strip that is lit
+  static const uint8_t RESET = 0xFF;  // slot value: the light list changed, drop all segments
+  float reveal = 1.0f;      // 0..1 share of the strip (segment) that is lit
   uint8_t mode = SEQ_NONE;  // which part is lit first
+  uint16_t from = 0, to = 0;  // digital strip segment, 1-based inclusive; 0 / 0 = whole strip
+  uint8_t slot = 0;         // which light of the strip (device index)
 };
 
 struct DevCfg {
@@ -48,6 +51,9 @@ struct DevCfg {
   uint8_t minPct = 0;       // output at 1% brightness
   uint8_t maxPct = 100;     // output at 100% brightness (digital strip: current limit)
   float gamma = 2.0f;       // brightness curve
+  // Digital strip: segment of the strip this light drives, 1-based inclusive (0 / 0 = whole strip).
+  // Several lights can share the strip, each with its own non-overlapping segment.
+  uint16_t pxFrom = 0, pxTo = 0;
   uint16_t fadeMs = 1000;   // soft start / stop / level & colour changes: time for a 0 -> 100 % change (0 = instant)
   uint8_t seq = SEQ_NONE;   // digital strip only: sequential on / off
   uint16_t seqMs = 700;     // time for the whole strip to fill / empty
@@ -131,6 +137,13 @@ class Engine {
   std::vector<Fx> fx_;
   uint32_t lastTick_ = 0;
   bool prev_[N_IN] = {};
+  // Buttons shared by several lights act on them together
+  bool grpOn_[N_IN] = {};    // at release: was any light of this button on
+  int8_t grpDir_[N_IN] = {}; // direction of the long press shared by the lights of this button (0 = not decided yet)
+  bool grpNow_[N_IN] = {};   // at the latest edge: was any light of this button on
+  int grpSize(uint8_t x) const;
+  bool grpAnyOn(uint8_t x) const;
+  std::vector<float> devDuty_;
   bool init_ = false;
   float duty_[N_OUT] = {};
   int outOwner_[N_OUT];

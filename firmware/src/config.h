@@ -54,6 +54,8 @@ struct OutCfg {
 };
 inline bool outRgbw(const OutCfg& o) { return o.type == STRIP_RGB && chipRgbw(o.chip); }
 constexpr uint16_t MAX_LEDS = 1000;    // 1000 x 30 us = 30 ms per frame, 3-4 kB RAM
+// Lights on the board in total (digital strip segments included); bit 31 of the change mask is the outputs
+constexpr size_t MAX_DEVS = 30;
 
 struct Config {
   NetCfg net;

@@ -80,10 +80,18 @@ static bool pixOk_ = false;
 static bool pixDirty_ = true;
 static bool pixBusy_ = false;
 static uint32_t pixLast_ = 0;
-static float pixDuty_ = 0;
-static Color pixColor_;
-static PixOut pixSeq_;
-static uint8_t pixWire_[4] = {0xFF, 0xFF, 0xFF, 0xFF};  // last pixel pattern written into buf_
+// One entry per light on the strip (the whole strip, or one segment of it). The frame is
+// built from all of them; pixels outside every segment stay dark.
+struct Seg {
+  bool used = false;
+  uint16_t a = 0, b = 0;     // 1-based pixel range, 0 / 0 = whole strip
+  float duty = 0;
+  Color c;
+  float reveal = 1;
+  uint8_t mode = SEQ_NONE;
+};
+static const int MAX_SEG = 32;
+static Seg seg_[MAX_SEG];
 
 static void pixStop() {
   if (ch_) {
@@ -141,7 +149,6 @@ static void pixSetup(const OutCfg& o) {
   }
   pixOk_ = true;
   pixDirty_ = true;
-  memset(pixWire_, 0xFF, sizeof pixWire_);
   Serial.printf("[pix] %u x %s, order %s, %u bytes\n", leds_, chipName(o.chip), o.order.c_str(), (unsigned)bufLen_);
 }
 
@@ -155,33 +162,41 @@ static void pixFlush(uint32_t now) {
   // Refresh every 2 s even without changes: a strip powered later / disturbed by noise recovers
   if (!pixDirty_ && now - pixLast_ < 2000) return;
 
-  uint8_t ch[4] = {pixColor_.r, pixColor_.g, pixColor_.b, pixColor_.w};
-  uint8_t px[4];
-  for (int k = 0; k < bpp_; ++k) {
-    int s = slot_[k];
-    uint8_t v = s >= 0 ? ch[s] : 0;
-    uint32_t o = (uint32_t)(v * pixDuty_ + 0.5f);
-    if (o == 0 && v > 0 && pixDuty_ > 0) o = 1;  // lowest dim step stays visible
-    px[k] = o > 255 ? 255 : (uint8_t)o;
-  }
-  // Lit part of the strip (sequential on/off effect); everything else dark
-  const int n = leds_;
-  const float r = pixSeq_.reveal < 0 ? 0 : pixSeq_.reveal > 1 ? 1 : pixSeq_.reveal;
-  const int lit = (int)(r * n + 0.5f);
-  const float half = n / 2.0f, mid = (n - 1) / 2.0f;
   static const uint8_t ZERO[4] = {0, 0, 0, 0};
-  for (int i = 0; i < n; ++i) {
-    bool on;
-    switch (pixSeq_.mode) {
-      case SEQ_START:  on = i < lit; break;
-      case SEQ_END:    on = i >= n - lit; break;
-      case SEQ_CENTER: on = fabsf(i - mid) < r * half; break;          // middle -> both ends
-      case SEQ_EDGES:  on = fabsf(i - mid) >= (1.0f - r) * half; break;  // both ends -> middle
-      default:         on = true;
+  memset(buf_, 0, bufLen_);
+  for (int sg = 0; sg < MAX_SEG; ++sg) {
+    const Seg& g = seg_[sg];
+    if (!g.used || g.duty <= 0) continue;
+    // Brightness-scaled colour -> one pixel pattern for this segment
+    uint8_t ch[4] = {g.c.r, g.c.g, g.c.b, g.c.w};
+    uint8_t px[4];
+    for (int k = 0; k < bpp_; ++k) {
+      int s = slot_[k];
+      uint8_t v = s >= 0 ? ch[s] : 0;
+      uint32_t o = (uint32_t)(v * g.duty + 0.5f);
+      if (o == 0 && v > 0) o = 1;  // lowest dim step stays visible
+      px[k] = o > 255 ? 255 : (uint8_t)o;
     }
-    memcpy(buf_ + (size_t)i * bpp_, on ? px : ZERO, bpp_);
+    int a = g.a ? g.a - 1 : 0, b = g.b ? g.b : leds_;  // [a, b) 0-based
+    if (b > leds_) b = leds_;
+    if (a >= b) continue;
+    // Lit part of the segment (sequential on/off effect)
+    const int n = b - a;
+    const float r = g.reveal < 0 ? 0 : g.reveal > 1 ? 1 : g.reveal;
+    const int lit = (int)(r * n + 0.5f);
+    const float half = n / 2.0f, mid = (n - 1) / 2.0f;
+    for (int i = 0; i < n; ++i) {
+      bool on;
+      switch (g.mode) {
+        case SEQ_START:  on = i < lit; break;
+        case SEQ_END:    on = i >= n - lit; break;
+        case SEQ_CENTER: on = fabsf(i - mid) < r * half; break;          // middle -> both ends
+        case SEQ_EDGES:  on = fabsf(i - mid) >= (1.0f - r) * half; break;  // both ends -> middle
+        default:         on = true;
+      }
+      memcpy(buf_ + (size_t)(a + i) * bpp_, on ? px : ZERO, bpp_);
+    }
   }
-  memcpy(pixWire_, px, bpp_);
   rmt_transmit_config_t txc = {};
   txc.loop_count = 0;
   if (rmt_transmit(ch_, enc_, buf_, bufLen_, &txc) == ESP_OK) {
@@ -207,7 +222,8 @@ void begin(uint16_t pwmFreq, const OutCfg& out) {
 void configureOutputs(const OutCfg& out) {
   sel_ = out.sel;
   mosDuty_ = 0;
-  pixDuty_ = 0;
+  for (auto& g : seg_) g = Seg();
+  pixDirty_ = true;
   pwmSetup();
   pixSetup(out);
   flush(millis());
@@ -242,11 +258,22 @@ void setOutput(uint8_t out, float duty, const Color& c, const PixOut& p) {
   if (out == OUT_MOS) {
     mosDuty_ = duty;
   } else if (out == OUT_PIX) {
-    if (duty != pixDuty_ || !(c == pixColor_) || p.reveal != pixSeq_.reveal || p.mode != pixSeq_.mode)
+    if (p.slot == PixOut::RESET) {  // the light list changed: forget every segment
+      for (auto& g : seg_) g = Seg();
       pixDirty_ = true;
-    pixDuty_ = duty;
-    pixColor_ = c;
-    pixSeq_ = p;
+      return;
+    }
+    if (p.slot >= MAX_SEG) return;
+    Seg& g = seg_[p.slot];
+    if (!g.used || duty != g.duty || !(c == g.c) || p.reveal != g.reveal || p.mode != g.mode || p.from != g.a || p.to != g.b)
+      pixDirty_ = true;
+    g.used = true;
+    g.a = p.from;
+    g.b = p.to;
+    g.duty = duty;
+    g.c = c;
+    g.reveal = p.reveal;
+    g.mode = p.mode;
   }
 }
 

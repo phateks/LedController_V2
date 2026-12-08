@@ -13,7 +13,14 @@ static float outs[N_OUT];
 static Color cols[N_OUT];
 static int changes = 0;
 static PixOut seqs[N_OUT];
-static void onOut(uint8_t o, float d, const Color& c, const PixOut& p, void*) { outs[o] = d; cols[o] = c; seqs[o] = p; }
+static float segD[40];          // digital strip: duty per light slot
+static PixOut segP[40];
+static int resets = 0;
+static void onOut(uint8_t o, float d, const Color& c, const PixOut& p, void*) {
+  if (o == OUT_PIX && p.slot == PixOut::RESET) { ++resets; return; }
+  outs[o] = d; cols[o] = c; seqs[o] = p;
+  if (o == OUT_PIX && p.slot < 40) { segD[p.slot] = d; segP[p.slot] = p; }
+}
 static void onCh(int, void*) { ++changes; }
 
 struct Sim {
@@ -338,6 +345,82 @@ int main() {
     JsonDocument j;
     configToJson(c, j.to<JsonObject>(), true);
     CHECK(j["sys"]["lang"] == "ro");
+  }
+
+
+  // ---- digital strip segments
+  {
+    Config c, def;
+    std::string err;
+    const char* three = R"({"outputs":{"use":"pix","leds":13},"devices":[
+      {"id":"s1","out":"PIX","px":[1,4],"in":["IN1"],"in2":["IN2"]},
+      {"id":"s2","out":"PIX","px":[5,9],"in":["IN1"]},
+      {"id":"s3","out":"PIX","px":[10,13]}]})";
+    CHECK(parse(three, c, err));
+    CHECK(c.devs.size() == 3 && c.devs[1].pxFrom == 5 && c.devs[1].pxTo == 9 && c.devs[2].inA.empty());
+    JsonDocument j;
+    configToJson(c, j.to<JsonObject>(), true);
+    CHECK(j["devices"][0]["px"][0] == 1 && j["devices"][0]["px"][1] == 4 && j["devices"][2]["px"][1] == 13);
+    Config c2;
+    CHECK(configFromJson(j.as<JsonVariantConst>(), def, c2, err) && c2.devs[2].pxFrom == 10);  // round trip
+    // overlap
+    CHECK(!parse(R"({"outputs":{"use":"pix","leds":13},"devices":[{"id":"a","out":"PIX","px":[1,5]},{"id":"b","out":"PIX","px":[5,9]}]})", c, err) && err.find("suprapune") != std::string::npos);
+    // past the end of the strip
+    CHECK(!parse(R"({"outputs":{"use":"pix","leds":13},"devices":[{"id":"a","out":"PIX","px":[10,14]}]})", c, err) && err.find("depășesc") != std::string::npos);
+    // strip made shorter while the segments stay
+    CHECK(!parse(R"({"outputs":{"use":"pix","leds":8}})", c, err, c2));
+    // several lights on the strip: each needs a range
+    CHECK(!parse(R"({"outputs":{"use":"pix","leds":13},"devices":[{"id":"a","out":"PIX"},{"id":"b","out":"PIX","px":[5,9]}]})", c, err) && err.find("interval") != std::string::npos);
+    CHECK(!parse(R"({"outputs":{"use":"pix","leds":13},"devices":[{"id":"a","out":"PIX","px":[5,3]}]})", c, err));
+    // gaps are fine, one light with a range alone is fine
+    CHECK(parse(R"({"outputs":{"use":"pix","leds":13},"devices":[{"id":"a","out":"PIX","px":[3,6]}]})", c, err));
+    // MOS still takes a single light
+    CHECK(!parse(R"({"outputs":{"use":"mos"},"devices":[{"id":"a","out":"MOS"},{"id":"b","out":"MOS"}]})", c, err));
+    // limit on the number of lights
+    std::string many = R"({"outputs":{"use":"pix","leds":100},"devices":[)";
+    for (int i = 0; i < 31; ++i) many += std::string(i ? "," : "") + "{\"id\":\"s" + std::to_string(i) + "\",\"out\":\"PIX\",\"px\":[" + std::to_string(i * 3 + 1) + "," + std::to_string(i * 3 + 3) + "]}";
+    many += "]}";
+    CHECK(!parse(many.c_str(), c, err) && err.find("multe") != std::string::npos);
+
+    // engine: each segment is its own slot with its own range and state
+    CHECK(parse(three, c, err));
+    for (auto& d : c.devs) d.fadeMs = 0;
+    resets = 0;
+    Sim s(c.devs);
+    CHECK(resets == 1);  // the strip starts from an empty segment list
+    s.e.command(1, 1, 0.5f);
+    CHECK(segP[1].slot == 1 && segP[1].from == 5 && segP[1].to == 9 && segD[1] > 0 && segD[0] == 0 && segD[2] == 0);
+    s.e.command(2, 1, 1.0f);
+    CHECK(near(s.e.outDuty(OUT_PIX), segD[2]) && segD[2] > segD[1]);  // indicator = brightest segment
+    s.e.command(2, 0, -1);
+    CHECK(near(s.e.outDuty(OUT_PIX), segD[1]));
+    s.e.command(1, 0, -1);
+
+    // shared button: IN1 drives s1 and s2 (s3 has no button)
+    s.e.command(1, 1, -1);                 // s2 on, s1 off
+    s.press(I("IN1"), 100);                // short press: any on -> all off
+    CHECK(!s.e.state(0).on && !s.e.state(1).on && !s.e.state(2).on);
+    s.press(I("IN1"), 100);                // none on -> all on
+    CHECK(s.e.state(0).on && s.e.state(1).on && !s.e.state(2).on);
+    s.press(I("IN2"), 100);                // IN2 only on s1: toggles s1 alone
+    CHECK(!s.e.state(0).on && s.e.state(1).on);
+    // long press on the shared button: same direction for all (s1 has up/down, s2 is single-button)
+    s.e.command(0, 1, 0.5f);
+    s.e.command(1, 1, 1.0f);               // s2 at 100 %: alone it would dim down
+    s.press(I("IN1"), 1500);
+    CHECK(s.e.state(0).level > 0.6f);      // s1: IN1 is its "up" button
+    CHECK(s.e.state(1).level < 0.9f);      // s2 single button at 100 % decides "down" for itself
+  }
+  {
+    // two single-button dimmers on one button: the first one decides the direction for both
+    DevCfg a, b;
+    a.id = "a"; a.out = OUT_MOS; a.inA = {0}; a.fadeMs = 0;
+    b.id = "b"; b.out = OUT_PIX; b.type = DT_RGB; b.inA = {0}; b.fadeMs = 0;
+    Sim s({a, b});
+    s.e.command(0, 1, 0.3f);
+    s.e.command(1, 1, 1.0f);
+    s.press(0, 1500);
+    CHECK(s.e.state(0).level > 0.3f && s.e.state(1).level >= 0.999f);  // both up (b stays at max)
   }
 
   printf(fails ? "%d FAILED\n" : "all tests passed\n", fails);

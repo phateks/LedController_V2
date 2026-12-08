@@ -24,6 +24,13 @@ void Engine::configure(const std::vector<DevCfg>& devs) {
     rt_[i].tB.assign(devs[i].inB.size(), 0);
   }
   for (int o = 0; o < N_OUT; ++o) outOwner_[o] = -1;
+  devDuty_.assign(devs.size(), 0.0f);
+  // The digital strip may carry several lights (segments): start from an empty strip
+  if (outFn_) {
+    PixOut r;
+    r.slot = PixOut::RESET;
+    outFn_(OUT_PIX, 0, Color(), r, ctx_);
+  }
   for (size_t i = 0; i < cfg_.size(); ++i)
     if (cfg_[i].out < N_OUT) outOwner_[cfg_[i].out] = (int)i;
   // Unbound outputs go to 0
@@ -38,6 +45,28 @@ void Engine::configure(const std::vector<DevCfg>& devs) {
     for (size_t i = 0; i < cfg_.size(); ++i)
       if (cfg_[i].type == DT_SWITCH && cfg_[i].mode == SW_FOLLOW) st_[i].on = anyOn(cfg_[i], prev_);
   for (size_t i = 0; i < cfg_.size(); ++i) apply((int)i);
+}
+
+static bool hasIn(const DevCfg& c, uint8_t x) {
+  for (uint8_t v : c.inA) if (v == x) return true;
+  for (uint8_t v : c.inB) if (v == x) return true;
+  return false;
+}
+
+// Lights driven by button x (follow-mode switches excluded: they mirror the input)
+int Engine::grpSize(uint8_t x) const {
+  int n = 0;
+  for (const DevCfg& c : cfg_)
+    if (!(c.type == DT_SWITCH && c.mode == SW_FOLLOW) && hasIn(c, x)) ++n;
+  return n;
+}
+
+bool Engine::grpAnyOn(uint8_t x) const {
+  for (size_t d = 0; d < cfg_.size(); ++d) {
+    const DevCfg& c = cfg_[d];
+    if (!(c.type == DT_SWITCH && c.mode == SW_FOLLOW) && hasIn(c, x) && st_[d].on) return true;
+  }
+  return false;
 }
 
 bool Engine::anyOn(const DevCfg& c, const bool* in) const {
@@ -56,6 +85,17 @@ void Engine::onInputs(const bool* in, uint32_t now) {
         apply((int)d);
       }
     return;
+  }
+  // A button shared by several lights acts on all of them together: remember, before any of them
+  // reacts, whether any was on (short press -> all off if any was on, else all on) and reset the
+  // shared long-press direction.
+  for (int x = 0; x < N_IN; ++x) {
+    if (in[x] == prev_[x]) continue;
+    grpNow_[x] = grpAnyOn((uint8_t)x);
+    if (in[x]) {
+      grpOn_[x] = grpNow_[x];
+      grpDir_[x] = 0;
+    }
   }
   for (size_t d = 0; d < cfg_.size(); ++d) {
     const DevCfg& c = cfg_[d];
@@ -85,14 +125,16 @@ void Engine::edge(int d, int list, int idx, bool pressed, uint32_t now) {
   const DevCfg& c = cfg_[d];
   DevState& s = st_[d];
   Rt& r = rt_[d];
+  const uint8_t x = list == 0 ? c.inA[idx] : c.inB[idx];
+  const bool grp = x < N_IN && grpSize(x) > 1;
 
   if (c.type == DT_SWITCH) {
     switch (c.mode) {
       case SW_PUSH:
-        if (pressed) { s.on = !s.on; apply(d); }
+        if (pressed) { s.on = grp ? !grpOn_[x] : !s.on; apply(d); }
         break;
       case SW_LATCH:
-        s.on = !s.on;
+        s.on = grp ? !grpNow_[x] : !s.on;
         apply(d);
         break;
       case SW_FOLLOW:
@@ -112,8 +154,8 @@ void Engine::edge(int d, int list, int idx, bool pressed, uint32_t now) {
     if (r.ramping && r.rampList == list && r.rampIdx == idx) {
       r.ramping = false;
     } else if (wasHeld && !r.consumed) {
-      // short press: toggle
-      s.on = !s.on;
+      // short press: toggle (a shared button: all off if any was on, else all on)
+      s.on = grp ? !grpOn_[x] : !s.on;
       if (s.on && s.level < 0.01f) s.level = 1.0f;
       apply(d);
     }
@@ -126,14 +168,18 @@ void Engine::startRamp(int d, int list, int idx, uint32_t now) {
   Rt& r = rt_[d];
   r.consumed = true;
   int8_t dir;
+  const uint8_t x = list == 0 ? c.inA[idx] : c.inB[idx];
+  const bool grp = x < N_IN && grpSize(x) > 1;
   if (list == 1) dir = -1;
   else if (!c.inB.empty()) dir = +1;
+  else if (grp && grpDir_[x]) dir = grpDir_[x];  // shared single button: the first light decided
   else {
     // single-button dimmer
     if (!s.on) dir = +1;
     else if (s.level >= 0.999f) dir = -1;
     else if (s.level <= c.stepPct / 100.0f + 0.001f) dir = +1;
     else dir = (int8_t)-r.lastDir;
+    if (grp) grpDir_[x] = dir;
   }
   if (!s.on) {
     if (dir < 0) return;  // "down" while off: nothing to do
@@ -330,13 +376,20 @@ void Engine::output(int d) {
     }
   }
   if (c.out < N_OUT) {
-    duty_[c.out] = duty;
+    devDuty_[d] = duty;
+    float mx = 0;  // the output indicator shows the brightest light on that output
+    for (size_t i = 0; i < cfg_.size(); ++i)
+      if (cfg_[i].out == c.out && devDuty_[i] > mx) mx = devDuty_[i];
+    duty_[c.out] = mx;
     Color k;
     if (c.type == DT_RGB) {
       k.r = (uint8_t)(f.c[0] + 0.5f); k.g = (uint8_t)(f.c[1] + 0.5f);
       k.b = (uint8_t)(f.c[2] + 0.5f); k.w = (uint8_t)(f.c[3] + 0.5f);
     }
     PixOut p;
+    p.from = c.pxFrom;
+    p.to = c.pxTo;
+    p.slot = (uint8_t)d;
     if (seqOn(c)) {
       p.reveal = f.rev;
       p.mode = c.seq;

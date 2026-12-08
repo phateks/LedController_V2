@@ -96,6 +96,14 @@ progress{width:100%}
 .ghrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}.ghrow span:first-child{color:var(--mute)}
 .ghnotes{margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}.ghnotes ul{margin:4px 0;padding-left:18px}.ghnotes li{margin:3px 0}.ghnotes .d{color:var(--mute);font-size:12px}
 .ghman{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.ghman summary{cursor:pointer;color:var(--mute);font-size:13px}
+.smap{margin:6px 0 4px}.smap .bar{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:repeating-linear-gradient(45deg,#121b30,#121b30 6px,#18233d 6px,#18233d 12px)}
+.smap .seg{position:relative;display:flex;align-items:center;justify-content:center;font-size:11px;color:#0b1220;font-weight:600;border-right:2px solid var(--bg);overflow:hidden;white-space:nowrap;cursor:pointer}
+.smap .seg.sel{outline:2px solid #fff;outline-offset:-2px}.smap .gap{flex-shrink:0}
+.smap .px{display:flex;margin-top:3px;height:6px;gap:1px}.smap .px i{flex:1;background:#24314f;border-radius:1px}
+.smap .ax{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:3px}
+.slist{display:grid;gap:4px;margin-top:8px;font-size:13px}.slist div{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap}.slist b{white-space:nowrap}.slist .sw{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+.bm{width:100%;border-collapse:collapse;font-size:13px}.bm th,.bm td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}.bm td select{width:100%;max-width:170px;min-width:0}.bm td:first-child{white-space:nowrap}@media(max-width:520px){.bm th,.bm td{padding:6px 3px}.bm td select{font-size:13px;padding:6px 4px}}.bm th.c,.bm td.c{text-align:center}
+.bm .on1{color:var(--on)}
 </style>
 </head>
 <body>
@@ -143,7 +151,7 @@ progress{width:100%}
           <div><label class="f">Tip LED-uri</label><select id="o_type" onchange="pixChg()">
             <option value="rgb">Color (RGB / RGBW)</option>
             <option value="cct">Alb cald + rece (CCT)</option></select></div>
-          <div><label class="f">Număr de pixeli</label><input type="number" id="o_leds" min="1" max="1000" onchange="pixChg()"></div>
+          <div><label class="f">Pixeli (adrese / cipuri)</label><input type="number" id="o_leds" min="1" max="1000" onchange="pixChg()"></div>
           <div><label class="f">Tip cip</label><select id="o_chip" onchange="pixChg()">
             <option value="ws2811">WS2811 (12/24 V, 800 kHz)</option>
             <option value="ws2812">WS2812 / WS2812B (5 V)</option>
@@ -159,9 +167,22 @@ progress{width:100%}
       </div>
     </div>
     <div class="card"><h2>Dispozitive</h2>
-      <div class="mute small">Implicit butoanele IN1 ▲ / IN2 ▼ comandă toate ieșirile active, împreună. Poți da fiecărei ieșiri butoanele ei, sau poți scoate un buton de pe o ieșire.</div>
+      <div class="mute small">Fiecare lumină apare separat în Home Assistant. Ce butoane comandă fiecare lumină alegi mai jos, în „Ce comandă butoanele”.</div>
       <table><thead><tr><th>Nume</th><th>Tip</th><th>Ieșire</th><th>Butoane</th><th></th></tr></thead><tbody id="devTable"></tbody></table>
       <div class="acts" id="addBox"><button class="btn" onclick="editDev(-1)">+ Adaugă dispozitiv</button></div>
+    </div>
+    <div class="card" id="segCard"><h2>Segmente bandă digitală</h2>
+      <div class="mute small">Banda digitală se poate împărți în segmente, fiecare cu luminozitatea, culoarea și efectul ei, și cu lumina ei în Home Assistant. Pixelul 1 e capătul legat la placă (DI). Zonele hașurate nu aparțin niciunui segment și rămân stinse.</div>
+      <div class="smap" id="segMap"></div>
+      <div class="slist" id="segList"></div>
+      <div class="acts" style="align-items:center"><button class="btn" id="segAdd" onclick="addSeg()">+ Adaugă segment</button>
+        <span class="mute" style="margin-left:8px">sau împarte banda în</span><input type="number" id="splitN" min="1" max="30" value="3" style="width:64px" oninput="splitPrev()"><span class="mute">părți</span>
+        <button class="btn sec" onclick="doSplit()">Împarte</button></div>
+      <div class="mute small" id="splitHint"></div>
+    </div>
+    <div class="card"><h2>Ce comandă butoanele</h2>
+      <div class="mute small">Pentru fiecare lumină alegi ce face fiecare buton. Un buton poate comanda toate luminile, câteva sau niciuna. Când comandă mai multe, le comandă împreună: apăsarea scurtă le stinge pe toate dacă oricare e aprinsă, altfel le aprinde pe toate; apăsarea lungă le reglează pe toate în aceeași direcție.</div>
+      <table class="bm"><thead id="bmHead"></thead><tbody id="bmBody"></tbody></table>
     </div>
   </section>
 
@@ -273,6 +294,15 @@ progress{width:100%}
     <div><label class="f">Ieșire</label><select id="d_out" onchange="outChg()"></select></div>
     <div><label class="f">Tip</label><select id="d_type" onchange="devVis()"></select></div>
   </div>
+  <div id="segBox">
+    <h3>Segment</h3>
+    <div class="row">
+      <div><label class="f">De la pixelul</label><input type="number" id="d_pxFrom" min="1" oninput="segPrev()"></div>
+      <div><label class="f">Până la pixelul</label><input type="number" id="d_pxTo" min="1" oninput="segPrev()"></div>
+    </div>
+    <div class="smap" id="segEdMap"></div>
+    <div class="mute small" id="segHint"></div>
+  </div>
   <div id="swBox">
     <div class="row">
       <div><label class="f">Tip întrerupător</label><select id="d_mode">
@@ -300,13 +330,13 @@ progress{width:100%}
     <div id="seqBox">
       <h3>Aprindere / stingere secvențială</h3>
       <div class="row">
-        <div><label class="f">Efect</label><select id="d_seq" onchange="seqVis()">
+        <div><label class="f">Efect</label><select id="d_seq" onchange="seqVis();segPrev()">
           <option value="none">Nu (toată banda deodată)</option>
           <option value="start">De la început spre capăt</option>
           <option value="end">De la capăt spre început</option>
           <option value="center">Din mijloc spre margini</option>
           <option value="edges">De la margini spre mijloc</option></select></div>
-        <div id="seqMsBox"><label class="f">Durată pentru toată banda (ms)</label><input type="number" id="d_seqMs" min="50" max="10000" step="50"></div>
+        <div id="seqMsBox"><label class="f" id="seqMsLbl">Durată pentru toată banda (ms)</label><input type="number" id="d_seqMs" min="50" max="10000" step="50"></div>
       </div>
       <div class="seqPrev" id="seqPrev"></div>
       <div class="mute small">Pixelii se aprind unul după altul, cu culoarea și luminozitatea setate. La stingere dispar în ordine inversă: ultimul aprins se stinge primul. Pe 13 pixeli, 700 ms ≈ 55 ms/pixel, ca efectul „Running Water” din ESPHome.</div>
@@ -329,7 +359,7 @@ let editIdx=-1, edit=null;
 // The board config (sys.lang) decides; the last one is cached so the page does not flash the other language.
 let LANG=(()=>{try{return localStorage.getItem('lc_lang')||'en'}catch(e){return 'en'}})();
 function L(ro,en){return LANG=='en'?en:ro}
-const TR={"Stare": "Status", "Dispozitive": "Devices", "Rețea": "Network", "Sistem": "System", "Mod configurare.": "Setup mode.", ", salvează, iar placa repornește și se conectează.": " tab and save: the board restarts and connects.", "Nicio ieșire configurată. Mergi la": "No output configured. Go to", "Butoane": "Buttons", "Galben = buton apăsat acum. Sub fiecare intrare apare ce comandă. Conectorul J1: IN1 = pinul 3 („sus”), IN2 = pinul 2 („jos”), pinul 1 = comun (GND).": "Yellow = button pressed right now. Under each input: what it controls. Connector J1: IN1 = pin 3 (\"up\"), IN2 = pin 2 (\"down\"), pin 1 = common (GND).", "Ieșiri": "Outputs", "MOS = banda clasică pe MOSFET (J4 „DIM-”). PIX = banda digitală (J3 „DATA”). Procentul și bara = PWM-ul trimis acum pe ieșire, după curba gamma: e mai mic decât luminozitatea (71% lumină ≈ 50% PWM cu gamma 2.0) și urmărește tranziția. O ieșire activă dar nefolosită poate fi testată cu click.": "MOS = classic strip on the MOSFET (J4 \"DIM-\"). PIX = digital strip (J3 \"DATA\"). The percentage and the bar = PWM sent to the output right now, after the gamma curve: lower than the brightness (71% light ≈ 50% PWM with gamma 2.0), and it follows the transition. An enabled but unused output can be tested with a click.", "Ieșiri folosite": "Outputs in use", "bandă clasică, o culoare (J4 DIM-)": "classic single-colour strip (J4 DIM-)", "Digitală": "Digital", "bandă adresabilă WS281x / SK6812 (J3 DATA)": "addressable strip WS281x / SK6812 (J3 DATA)", "Ambele": "Both", "fiecare cu dispozitivul ei": "each with its own device", "Banda digitală": "Digital strip", "Tip LED-uri": "LED type", "Color (RGB / RGBW)": "Colour (RGB / RGBW)", "Alb cald + rece (CCT)": "Warm + cold white (CCT)", "Număr de pixeli": "Number of pixels", "Tip cip": "Chip type", "WS2811 lent (400 kHz)": "WS2811 slow (400 kHz)", "Ordine culori": "Colour order", "Temperatură LED cald (K)": "Warm LED temperature (K)", "Temperatură LED rece (K)": "Cold LED temperature (K)", "Implicit butoanele IN1 ▲ / IN2 ▼ comandă toate ieșirile active, împreună. Poți da fiecărei ieșiri butoanele ei, sau poți scoate un buton de pe o ieșire.": "By default buttons IN1 ▲ / IN2 ▼ control all enabled outputs together. You can give each output its own buttons, or remove a button from an output.", "Nume": "Name", "Tip": "Type", "Ieșire": "Output", "+ Adaugă dispozitiv": "+ Add device", "Rețea WiFi": "WiFi network", "Parolă WiFi": "WiFi password", "neschimbată": "unchanged", "Caută rețele": "Scan networks", "Adresare": "Addressing", "DHCP (automat)": "DHCP (automatic)", "IP fix": "Static IP", "Mască": "Netmask", "Nume în rețea (mDNS)": "Network name (mDNS)", "Interfața va fi disponibilă și la": "The interface will also be available at", "Salvează rețeaua": "Save network", "Dacă placa nu are rețea 60 s, pornește singură AP-ul de configurare": "If the board has no network for 60 s it starts the setup access point", "(parola": "(password", ", adresa 192.168.4.1). Același AP pornește și dacă ții apăsat butonul BOOT (S1) de pe placă 10 s. Butoanele locale merg oricum, și fără rețea.": ", address 192.168.4.1). The same AP starts if you hold the board's BOOT button (S1) for 10 s. The local buttons always work, even without a network.", "Activat": "Enabled", "Dezactivat": "Disabled", "Utilizator": "User", "Parolă": "Password", "Prefix topicuri": "Topic prefix", "Prefix discovery HA": "HA discovery prefix", "Fiecare ieșire apare automat în HA ca lumină (MQTT discovery): banda clasică cu luminozitate, banda digitală cu luminozitate și culoare. Totul sub un singur device „": "Each output shows up in HA automatically as a light (MQTT discovery): the classic strip with brightness, the digital strip with brightness and colour. All under one device \"", "”. Comenzi:": "\". Commands:", "Salvează MQTT": "Save MQTT", "Nume placă (în HA)": "Board name (in HA)", "Parolă interfață (utilizator admin)": "Web UI password (user admin)", "Frecvență PWM MOSFET (Hz)": "MOSFET PWM frequency (Hz)", "LED de stare (LED2)": "Status LED (LED2)", "Pornit": "On", "Oprit": "Off", "LED de pe TX (LED3)": "TX LED (LED3)", "Aprins (log serial activ)": "On (serial log active)", "Stins (oprește log-ul serial)": "Off (stops the serial log)", "1000 Hz e un compromis bun. Dacă banda LED „cântă” sau camera telefonului vede dungi, încearcă 2000-4000 Hz (rezoluția scade puțin la frecvențe mari).": "1000 Hz is a good compromise. If the strip whines or a phone camera shows stripes, try 2000-4000 Hz (resolution drops a little at high frequencies).", "Salvează": "Save", "Backup / restaurare": "Backup / restore", "Backup-ul conține toată configurația fără parole.": "The backup contains the whole configuration without passwords.", "Descarcă backup": "Download backup", "Restaurează din fișier": "Restore from file", "Actualizare firmware": "Firmware update", "Fișierul": "The file", "din": "from", "Alege firmware.bin": "Choose firmware.bin", "Repornire": "Restart", "Repornește": "Restart", "Mod configurare (AP)": "Setup mode (AP)", "Resetare din fabrică": "Factory reset", "Ai modificări nesalvate (dispozitive).": "You have unsaved changes (devices).", "Renunță": "Discard", "Salvează pe placă": "Save to board", "Dispozitiv": "Device", "ID (topic MQTT)": "ID (MQTT topic)", "Tip întrerupător": "Switch type", "Buton cu revenire (apăsare = comută)": "Push button (press = toggle)", "Întrerupător clasic (fiecare schimbare comută)": "Classic wall switch (every flip toggles)", "Urmărește intrarea (ON cât timp e activă)": "Follow the input (ON while active)", "În Home Assistant apare ca": "Shows up in Home Assistant as", "Lumină": "Light", "Intrări": "Inputs", "Butoane „jos”": "\"Down\" buttons", "(lasă gol pentru dimmer cu un singur buton: apăsare lungă alternează sus/jos)": "(leave empty for a single-button dimmer: long press alternates up/down)", "Pas dim (%)": "Dim step (%)", "Interval pas (ms)": "Step interval (ms)", "Apăsare lungă după (ms)": "Long press after (ms)", "Ieșire minimă (%)": "Minimum output (%)", "Ieșire maximă (%)": "Maximum output (%)", "Curbă (gamma)": "Curve (gamma)", "Tranziție (ms)": "Transition (ms)", "Aprindere / stingere secvențială": "Sequential switch on / off", "Efect": "Effect", "Nu (toată banda deodată)": "None (whole strip at once)", "De la început spre capăt": "From start to end", "De la capăt spre început": "From end to start", "Din mijloc spre margini": "From the middle outwards", "De la margini spre mijloc": "From the ends inwards", "Durată pentru toată banda (ms)": "Duration for the whole strip (ms)", "Pixelii se aprind unul după altul, cu culoarea și luminozitatea setate. La stingere dispar în ordine inversă: ultimul aprins se stinge primul. Pe 13 pixeli, 700 ms ≈ 55 ms/pixel, ca efectul „Running Water” din ESPHome.": "Pixels light up one after the other with the set colour and brightness. When switching off they go dark in reverse order: the last one lit goes off first. On 13 pixels, 700 ms ≈ 55 ms/pixel, like the ESPHome \"Running Water\" effect.", "Revine la ultima stare după o pană de curent": "Restore the last state after a power loss", "Anulează": "Cancel", "Placa nu e încă legată la rețea. Alege rețeaua WiFi în tabul": "The board is not on your network yet. Pick the WiFi network in the", "Limbă": "Language", "Versiune instalată": "Installed version", "Ultima versiune pe GitHub": "Latest version on GitHub", "Caută actualizare": "Check for update", "Încarcă manual un fișier .bin": "Upload a .bin file manually", "din release (nu cel": "from the release (not the", "Alege fișierul .bin": "Choose the .bin file", ") sau": ") or"};
+const TR={"Stare": "Status", "Dispozitive": "Devices", "Rețea": "Network", "Sistem": "System", "Mod configurare.": "Setup mode.", ", salvează, iar placa repornește și se conectează.": " tab and save: the board restarts and connects.", "Nicio ieșire configurată. Mergi la": "No output configured. Go to", "Butoane": "Buttons", "Galben = buton apăsat acum. Sub fiecare intrare apare ce comandă. Conectorul J1: IN1 = pinul 3 („sus”), IN2 = pinul 2 („jos”), pinul 1 = comun (GND).": "Yellow = button pressed right now. Under each input: what it controls. Connector J1: IN1 = pin 3 (\"up\"), IN2 = pin 2 (\"down\"), pin 1 = common (GND).", "Ieșiri": "Outputs", "MOS = banda clasică pe MOSFET (J4 „DIM-”). PIX = banda digitală (J3 „DATA”). Procentul și bara = PWM-ul trimis acum pe ieșire, după curba gamma: e mai mic decât luminozitatea (71% lumină ≈ 50% PWM cu gamma 2.0) și urmărește tranziția. O ieșire activă dar nefolosită poate fi testată cu click.": "MOS = classic strip on the MOSFET (J4 \"DIM-\"). PIX = digital strip (J3 \"DATA\"). The percentage and the bar = PWM sent to the output right now, after the gamma curve: lower than the brightness (71% light ≈ 50% PWM with gamma 2.0), and it follows the transition. An enabled but unused output can be tested with a click.", "Ieșiri folosite": "Outputs in use", "bandă clasică, o culoare (J4 DIM-)": "classic single-colour strip (J4 DIM-)", "Digitală": "Digital", "bandă adresabilă WS281x / SK6812 (J3 DATA)": "addressable strip WS281x / SK6812 (J3 DATA)", "Ambele": "Both", "fiecare cu dispozitivul ei": "each with its own device", "Banda digitală": "Digital strip", "Tip LED-uri": "LED type", "Color (RGB / RGBW)": "Colour (RGB / RGBW)", "Alb cald + rece (CCT)": "Warm + cold white (CCT)", "Număr de pixeli": "Number of pixels", "Tip cip": "Chip type", "WS2811 lent (400 kHz)": "WS2811 slow (400 kHz)", "Ordine culori": "Colour order", "Temperatură LED cald (K)": "Warm LED temperature (K)", "Temperatură LED rece (K)": "Cold LED temperature (K)", "Implicit butoanele IN1 ▲ / IN2 ▼ comandă toate ieșirile active, împreună. Poți da fiecărei ieșiri butoanele ei, sau poți scoate un buton de pe o ieșire.": "By default buttons IN1 ▲ / IN2 ▼ control all enabled outputs together. You can give each output its own buttons, or remove a button from an output.", "Nume": "Name", "Tip": "Type", "Ieșire": "Output", "+ Adaugă dispozitiv": "+ Add device", "Rețea WiFi": "WiFi network", "Parolă WiFi": "WiFi password", "neschimbată": "unchanged", "Caută rețele": "Scan networks", "Adresare": "Addressing", "DHCP (automat)": "DHCP (automatic)", "IP fix": "Static IP", "Mască": "Netmask", "Nume în rețea (mDNS)": "Network name (mDNS)", "Interfața va fi disponibilă și la": "The interface will also be available at", "Salvează rețeaua": "Save network", "Dacă placa nu are rețea 60 s, pornește singură AP-ul de configurare": "If the board has no network for 60 s it starts the setup access point", "(parola": "(password", ", adresa 192.168.4.1). Același AP pornește și dacă ții apăsat butonul BOOT (S1) de pe placă 10 s. Butoanele locale merg oricum, și fără rețea.": ", address 192.168.4.1). The same AP starts if you hold the board's BOOT button (S1) for 10 s. The local buttons always work, even without a network.", "Activat": "Enabled", "Dezactivat": "Disabled", "Utilizator": "User", "Parolă": "Password", "Prefix topicuri": "Topic prefix", "Prefix discovery HA": "HA discovery prefix", "Fiecare ieșire apare automat în HA ca lumină (MQTT discovery): banda clasică cu luminozitate, banda digitală cu luminozitate și culoare. Totul sub un singur device „": "Each output shows up in HA automatically as a light (MQTT discovery): the classic strip with brightness, the digital strip with brightness and colour. All under one device \"", "”. Comenzi:": "\". Commands:", "Salvează MQTT": "Save MQTT", "Nume placă (în HA)": "Board name (in HA)", "Parolă interfață (utilizator admin)": "Web UI password (user admin)", "Frecvență PWM MOSFET (Hz)": "MOSFET PWM frequency (Hz)", "LED de stare (LED2)": "Status LED (LED2)", "Pornit": "On", "Oprit": "Off", "LED de pe TX (LED3)": "TX LED (LED3)", "Aprins (log serial activ)": "On (serial log active)", "Stins (oprește log-ul serial)": "Off (stops the serial log)", "1000 Hz e un compromis bun. Dacă banda LED „cântă” sau camera telefonului vede dungi, încearcă 2000-4000 Hz (rezoluția scade puțin la frecvențe mari).": "1000 Hz is a good compromise. If the strip whines or a phone camera shows stripes, try 2000-4000 Hz (resolution drops a little at high frequencies).", "Salvează": "Save", "Backup / restaurare": "Backup / restore", "Backup-ul conține toată configurația fără parole.": "The backup contains the whole configuration without passwords.", "Descarcă backup": "Download backup", "Restaurează din fișier": "Restore from file", "Actualizare firmware": "Firmware update", "Fișierul": "The file", "din": "from", "Alege firmware.bin": "Choose firmware.bin", "Repornire": "Restart", "Repornește": "Restart", "Mod configurare (AP)": "Setup mode (AP)", "Resetare din fabrică": "Factory reset", "Ai modificări nesalvate (dispozitive).": "You have unsaved changes (devices).", "Renunță": "Discard", "Salvează pe placă": "Save to board", "Dispozitiv": "Device", "ID (topic MQTT)": "ID (MQTT topic)", "Tip întrerupător": "Switch type", "Buton cu revenire (apăsare = comută)": "Push button (press = toggle)", "Întrerupător clasic (fiecare schimbare comută)": "Classic wall switch (every flip toggles)", "Urmărește intrarea (ON cât timp e activă)": "Follow the input (ON while active)", "În Home Assistant apare ca": "Shows up in Home Assistant as", "Lumină": "Light", "Intrări": "Inputs", "Butoane „jos”": "\"Down\" buttons", "(lasă gol pentru dimmer cu un singur buton: apăsare lungă alternează sus/jos)": "(leave empty for a single-button dimmer: long press alternates up/down)", "Pas dim (%)": "Dim step (%)", "Interval pas (ms)": "Step interval (ms)", "Apăsare lungă după (ms)": "Long press after (ms)", "Ieșire minimă (%)": "Minimum output (%)", "Ieșire maximă (%)": "Maximum output (%)", "Curbă (gamma)": "Curve (gamma)", "Tranziție (ms)": "Transition (ms)", "Aprindere / stingere secvențială": "Sequential switch on / off", "Efect": "Effect", "Nu (toată banda deodată)": "None (whole strip at once)", "De la început spre capăt": "From start to end", "De la capăt spre început": "From end to start", "Din mijloc spre margini": "From the middle outwards", "De la margini spre mijloc": "From the ends inwards", "Durată pentru toată banda (ms)": "Duration for the whole strip (ms)", "Pixelii se aprind unul după altul, cu culoarea și luminozitatea setate. La stingere dispar în ordine inversă: ultimul aprins se stinge primul. Pe 13 pixeli, 700 ms ≈ 55 ms/pixel, ca efectul „Running Water” din ESPHome.": "Pixels light up one after the other with the set colour and brightness. When switching off they go dark in reverse order: the last one lit goes off first. On 13 pixels, 700 ms ≈ 55 ms/pixel, like the ESPHome \"Running Water\" effect.", "Revine la ultima stare după o pană de curent": "Restore the last state after a power loss", "Anulează": "Cancel", "Placa nu e încă legată la rețea. Alege rețeaua WiFi în tabul": "The board is not on your network yet. Pick the WiFi network in the", "Limbă": "Language", "Versiune instalată": "Installed version", "Ultima versiune pe GitHub": "Latest version on GitHub", "Caută actualizare": "Check for update", "Încarcă manual un fișier .bin": "Upload a .bin file manually", "din release (nu cel": "from the release (not the", "Alege fișierul .bin": "Choose the .bin file", ") sau": ") or", "Pixeli (adrese / cipuri)": "Pixels (addresses / chips)", "Segmente bandă digitală": "Digital strip segments", "Banda digitală se poate împărți în segmente, fiecare cu luminozitatea, culoarea și efectul ei, și cu lumina ei în Home Assistant. Pixelul 1 e capătul legat la placă (DI). Zonele hașurate nu aparțin niciunui segment și rămân stinse.": "The digital strip can be split into segments, each with its own brightness, colour and effect, and its own light in Home Assistant. Pixel 1 is the end wired to the board (DI). Hatched areas belong to no segment and stay dark.", "+ Adaugă segment": "+ Add segment", "Ce comandă butoanele": "What the buttons control", "Pentru fiecare lumină alegi ce face fiecare buton. Un buton poate comanda toate luminile, câteva sau niciuna. Când comandă mai multe, le comandă împreună: apăsarea scurtă le stinge pe toate dacă oricare e aprinsă, altfel le aprinde pe toate; apăsarea lungă le reglează pe toate în aceeași direcție.": "For each light pick what each button does. A button can control all lights, a few or none. When it controls several it controls them together: a short press switches them all off if any is on, otherwise switches them all on; a long press dims them all in the same direction.", "Segment": "Segment", "De la pixelul": "From pixel", "Până la pixelul": "To pixel", "Fiecare lumină apare separat în Home Assistant. Ce butoane comandă fiecare lumină alegi mai jos, în „Ce comandă butoanele”.": "Each light shows up separately in Home Assistant. Which buttons control each light is set below, in \"What the buttons control\".", "sau împarte banda în": "or split the strip into", "părți": "parts", "Împarte": "Split"};
 // Static page text: each text node remembers its Romanian original and shows the translation
 function trDom(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode&&/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)?2:1});
   let n;while((n=w.nextNode())){if(n._ro===undefined){const k=n.nodeValue.trim();if(!k||TR[k]===undefined)continue;n._ro=n.nodeValue}
@@ -351,7 +381,7 @@ async function post(url,msg){try{await api(url,{method:'POST'});toast(msg);setTi
 
 // who uses what
 function usage(){const ins={},outs={};
-  (CFG.devices||[]).forEach(d=>{outs[d.out]=d.name;(d.in||[]).forEach(i=>(ins[i]=ins[i]||[]).push(d.name+(d.type=='dimmer'&&(d.in2||[]).length?' ▲':'')));(d.in2||[]).forEach(i=>(ins[i]=ins[i]||[]).push(d.name+' ▼'))});
+  (CFG.devices||[]).forEach(d=>{outs[d.out]=outs[d.out]?outs[d.out]+', '+d.name:d.name;(d.in||[]).forEach(i=>(ins[i]=ins[i]||[]).push(d.name+(d.type=='dimmer'&&(d.in2||[]).length?' ▲':'')));(d.in2||[]).forEach(i=>(ins[i]=ins[i]||[]).push(d.name+' ▼'))});
   return {ins,outs}}
 
 // ---------------------------------------------------------------- nav
@@ -442,28 +472,28 @@ function stopLearn(){learnCb=null;if(learnBtn){learnBtn.classList.remove('learn'
 
 // ---------------------------------------------------------------- device table / editor
 const TYPES={get dimmer(){return 'dimmer'},get switch(){return L('comutator','switch')},get rgb(){return L('bandă RGB','RGB strip')}};
-function renderDevTable(){const ds=CFG.devices||[];const u=usage();$('addBox').style.display=HW.outputs.some(o=>outOn(o.id)&&!u.outs[o.id])?'flex':'none';
-  $('devTable').innerHTML=ds.length?ds.map((d,i)=>'<tr><td><b>'+esc(d.name)+'</b><div class="mute small">'+esc(d.id)+'</div>'+'</td><td>'+(d.type=='dimmer'?'Dimmer':d.type=='rgb'?(cct()?L('Bandă digitală alb cald/rece','Digital strip, warm/cold white'):L('Bandă digitală RGB','Digital strip, RGB')):L('Comutator · ','Switch · ')+{push:L('buton','push button'),latch:L('întrerupător','wall switch'),follow:L('urmărește','follow')}[d.mode||'push'])+'</td><td>'+d.out+'</td><td class="small">'+(d.in||[]).join(', ')+((d.in2||[]).length?' ▲ / '+d.in2.join(', ')+' ▼':'')+'</td><td style="text-align:right;white-space:nowrap"><button class="btn sec sm" onclick="editDev('+i+')">'+L('Editează','Edit')+'</button> <button class="btn sec sm" onclick="delDev('+i+')">✕</button></td></tr>').join(''):'<tr><td colspan="5" class="mute">'+L('Niciun dispozitiv.','No devices.')+'</td></tr>'}
+function renderDevTable(){const ds=CFG.devices||[];const u=usage();$('addBox').style.display=HW.outputs.some(o=>outOn(o.id)&&o.id!='PIX'&&!u.outs[o.id])?'flex':'none';
+  $('devTable').innerHTML=ds.length?ds.map((d,i)=>'<tr><td><b>'+esc(d.name)+'</b><div class="mute small">'+esc(d.id)+'</div>'+'</td><td>'+(d.type=='dimmer'?'Dimmer':d.type=='rgb'?(cct()?L('Bandă digitală alb cald/rece','Digital strip, warm/cold white'):L('Bandă digitală RGB','Digital strip, RGB')):L('Comutator · ','Switch · ')+{push:L('buton','push button'),latch:L('întrerupător','wall switch'),follow:L('urmărește','follow')}[d.mode||'push'])+'</td><td>'+d.out+(d.out=='PIX'&&d.px?'<div class="mute small">'+d.px[0]+'–'+d.px[1]+'</div>':'')+'</td><td class="small">'+(d.in||[]).join(', ')+((d.in2||[]).length?' ▲ / '+d.in2.join(', ')+' ▼':'')+'</td><td style="text-align:right;white-space:nowrap"><button class="btn sec sm" onclick="editDev('+i+')">'+L('Editează','Edit')+'</button> <button class="btn sec sm" onclick="delDev('+i+')">✕</button></td></tr>').join(''):'<tr><td colspan="5" class="mute">'+L('Niciun dispozitiv.','No devices.')+'</td></tr>'}
 function delDev(i){if(!confirm(L('Ștergi ','Delete ')+CFG.devices[i].name+'?'))return;CFG.devices.splice(i,1);setDirty(true);renderAll()}
-function editDev(i){editIdx=i;if(i<0){const u=usage();const fo=HW.outputs.find(o=>outOn(o.id)&&!u.outs[o.id]);if(!fo){toast(L('Toate ieșirile active au deja un dispozitiv','Every enabled output already has a device'),1);return}
-    edit={id:'',name:'',type:fo.id=='PIX'?'rgb':'dimmer',out:fo.id,in:[],in2:[],mode:'push',ha:'light',step:5,tick:100,long:400,min:0,max:fo.id=='PIX'?80:100,gamma:2,fade:1000,seq:'none',seqMs:700,restore:true}}else edit=clone(CFG.devices[i]);
+function editDev(i,forceOut,range){editIdx=i;if(i<0){const u=usage();const fo=forceOut?{id:forceOut}:HW.outputs.find(o=>outOn(o.id)&&!u.outs[o.id]);if(!fo){toast(L('Toate ieșirile active au deja un dispozitiv','Every enabled output already has a device'),1);return}
+    edit={id:'',name:'',type:fo.id=='PIX'?'rgb':'dimmer',out:fo.id,in:[],in2:[],mode:'push',ha:'light',step:5,tick:100,long:400,min:0,max:fo.id=='PIX'?80:100,gamma:2,fade:1000,seq:'none',seqMs:700,restore:true};if(range)edit.px=range;if(fo.id=='PIX'){const k=segs().length+1;edit.name=L('Segment ','Segment ')+k;edit.id='segment_'+k;while(CFG.devices.some(d=>d.id==edit.id))edit.id+='_'}}else edit=clone(CFG.devices[i]);
   edit._autoId=i<0;$('dmTitle').textContent=i>=0?L('Editează dispozitiv','Edit device'):L('Dispozitiv nou','New device');
   $('d_name').value=edit.name;$('d_id').value=edit.id;fillOut();fillType();$('d_mode').value=edit.mode||'push';$('d_ha').value=edit.ha||'light';
   ['step','tick','long','min','max','gamma','fade'].forEach(k=>$('d_'+k).value=edit[k]!=null?edit[k]:{step:5,tick:100,long:400,min:0,max:100,gamma:2,fade:1000}[k]);
   $('d_seq').value=edit.seq||'none';$('d_seqMs').value=edit.seqMs||700;
-  $('d_restore').checked=edit.restore!==false;$('dmErr').textContent='';devVis();$('devModal').classList.add('show')}
+  $('d_restore').checked=edit.restore!==false;{const r=rng(edit);$('d_pxFrom').value=r[0];$('d_pxTo').value=r[1]}$('dmErr').textContent='';devVis();$('devModal').classList.add('show');segPrev()}
 function autoId(){if(edit&&edit._autoId)$('d_id').value=slug($('d_name').value)}
 function fillType(){const pix=edit.out=='PIX';
   $('d_type').innerHTML=pix?'<option value="rgb">'+(cct()?L('Bandă digitală (alb cald/rece + luminozitate)','Digital strip (warm/cold white + brightness)'):L('Bandă digitală (culoare + luminozitate)','Digital strip (colour + brightness)'))+'</option>':'<option value="dimmer">Dimmer</option><option value="switch">'+L('Comutator (doar on/off)','Switch (on/off only)')+'</option>';
   if(pix)edit.type='rgb';else if(edit.type=='rgb')edit.type='dimmer';$('d_type').value=edit.type}
 function outChg(){edit.out=$('d_out').value;fillType();devVis()}
-function devVis(){const t=$('d_type').value;edit.type=t;$('seqBox').style.display=t=='rgb'?'block':'none';seqVis();const dim=t!='switch';$('swBox').style.display=t=='switch'?'block':'none';$('dimBox').style.display=dim?'block':'none';
+function devVis(){const t=$('d_type').value;edit.type=t;$('segBox').style.display=edit.out=='PIX'?'block':'none';$('seqMsLbl').textContent=edit.out=='PIX'&&segs().length>1?L('Durată pentru tot segmentul (ms)','Duration for the whole segment (ms)'):L('Durată pentru toată banda (ms)','Duration for the whole strip (ms)');$('seqBox').style.display=t=='rgb'?'block':'none';seqVis();const dim=t!='switch';$('swBox').style.display=t=='switch'?'block':'none';$('dimBox').style.display=dim?'block':'none';
   $('minBox').style.display=t=='rgb'?'none':'block';$('maxLabel').textContent=t=='rgb'?L('Luminozitate maximă (%) – limitează curentul','Maximum brightness (%) – limits the current'):L('Ieșire maximă (%)','Maximum output (%)');
   $('dimHint').textContent=t=='rgb'?(cct()?L('Temperatura (cald ↔ rece) se alege din tabul Stare sau din Home Assistant.','The temperature (warm ↔ cold) is set from the Status tab or from Home Assistant.'):L('Culoarea se alege din tabul Stare sau din Home Assistant.','The colour is set from the Status tab or from Home Assistant.'))+L(' Butoanele aprind/sting și reglează luminozitatea. La benzi lungi ține „luminozitate maximă” sub 100% ca să nu suprasoliciți sursa. Tranziția se aplică și la schimbarea culorii.',' The buttons switch on/off and set the brightness. On long strips keep "maximum brightness" below 100% so the power supply is not overloaded. The transition also applies to colour changes.'):L('Curba 2.0 dă pași egali pentru ochi pe benzi LED. Dacă banda pâlpâie sau nu aprinde la luminozitate mică, ridică „ieșire minimă” (ex. 2-5%). Tranziția = cât durează aprinderea/stingerea lină de la 0 la 100% (1000 ms ca în ESPHome, 0 = instant).','Curve 2.0 gives steps that look even on LED strips. If the strip flickers or does not light at low brightness, raise "minimum output" (e.g. 2-5%). Transition = how long a smooth switch on/off from 0 to 100% takes (1000 ms like ESPHome, 0 = instant).');
   $('inALabel').textContent=dim?L('Butoane „sus” (sau butonul unic)','"Up" buttons (or the single button)'):L('Butoane (mai multe = comandă din mai multe locuri)','Buttons (several = control from several places)');
   if(t=='switch')edit.in2=[];renderChips()}
 function fillOut(){const u=usage();const mine=editIdx>=0?CFG.devices[editIdx].out:'';
-  $('d_out').innerHTML=HW.outputs.filter(o=>outOn(o.id)).map(o=>{const busy=u.outs[o.id]&&o.id!=mine;
+  $('d_out').innerHTML=HW.outputs.filter(o=>outOn(o.id)).map(o=>{const busy=u.outs[o.id]&&o.id!=mine&&o.id!='PIX';
     return '<option value="'+o.id+'"'+(busy?' disabled':'')+(o.id==edit.out?' selected':'')+'>'+o.id+' – '+OUTLBL[o.id]+(busy?' ('+esc(u.outs[o.id])+')':'')+'</option>'}).join('');
   edit.out=$('d_out').value}
 function chipList(arr,key){return arr.map((n,k)=>'<span class="chip'+(INS[inIdx(n)]=='1'?' on':'')+'" data-in="'+n+'">'+n+'<button onclick="rmIn(\''+key+'\','+k+')">×</button></span>').join('')+
@@ -477,12 +507,84 @@ function devOk(){const d=edit;d.name=$('d_name').value.trim();d.id=$('d_id').val
   else if(d.type=='rgb'){['step','tick','long','max','fade','seqMs'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.seq=$('d_seq').value;d.min=0;d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
   else{['step','tick','long','min','max','fade'].forEach(k=>d[k]=parseInt($('d_'+k).value));d.gamma=parseFloat($('d_gamma').value);delete d.mode;delete d.ha}
   d.restore=$('d_restore').checked;delete d._autoId;
+  let segErr='';if(d.out=='PIX'){const n=pxN(),a=parseInt($('d_pxFrom').value)||1,b=parseInt($('d_pxTo').value)||n;
+    const others=segs().filter(x=>x.i!==editIdx);if(a==1&&b==n&&!others.length)delete d.px;else d.px=[a,b];
+    if(a<1||b>n||a>b)segErr=L('Interval de pixeli invalid (1–','Invalid pixel range (1–')+n+')';else{const o=others.find(x=>{const r=rng(x.d);return !(b<r[0]||a>r[1])});if(o)segErr=L('Se suprapune cu „','Overlaps "')+o.d.name+'”'}}else{delete d.px}
   const err=!d.name?L('Pune un nume','Enter a name'):!/^[a-z0-9_]{1,32}$/.test(d.id)?L('ID: doar a-z, 0-9, _','ID: only a-z, 0-9, _'):!d.out?L('Alege ieșirea','Choose the output'):
     CFG.devices.filter((x,i)=>i!=editIdx).some(x=>x.id==d.id)?L('ID-ul există deja','This ID already exists'):
-    d.type=='dimmer'&&!(d.max>d.min)?L('Max trebuie > min','Max must be > min'):'';
+    d.type=='dimmer'&&!(d.max>d.min)?L('Max trebuie > min','Max must be > min'):segErr;
   if(err){$('dmErr').textContent=err;return}
   if(editIdx>=0)CFG.devices[editIdx]=d;else CFG.devices.push(d);
   closeM('devModal');setDirty(true);renderAll()}
+
+
+// ---------------------------------------------------------------- digital strip segments
+const SEGC=['#ffd166','#4fd1c5','#f78fb3','#8fb4ff','#b8e986','#ffa36b','#c39bff','#6be0ff'];
+function pxN(){return (CFG.outputs||{}).leds||60}
+function segs(){return (CFG.devices||[]).map((d,i)=>({d,i})).filter(x=>x.d.out=='PIX')}
+function rng(d){const n=pxN();return d.px&&d.px.length==2?[d.px[0],d.px[1]]:[1,n]}
+function segLen(a,b){return (b-a+1)+' '+L('pixeli','pixels')}
+// bar: list of {a,b,label,col,sel,click}
+function barHtml(items,clickable){const n=pxN();let h='<div class="bar">',pos=1;
+  const it=items.slice().sort((p,q)=>p.a-q.a);
+  for(const s of it){if(s.a>pos)h+='<div class="gap" style="width:'+((s.a-pos)/n*100)+'%"></div>';
+    h+='<div class="seg'+(s.sel?' sel':'')+'" style="width:'+((s.b-s.a+1)/n*100)+'%;background:'+s.col+(s.dim?';opacity:.35':'')+'"'+(clickable&&s.i!=null?' onclick="editDev('+s.i+')"':'')+' title="'+esc(s.label)+'">'+esc(s.label)+'</div>';pos=s.b+1}
+  if(pos<=n)h+='<div class="gap" style="width:'+((n-pos+1)/n*100)+'%"></div>';
+  h+='</div>';if(n<=120)h+='<div class="px">'+'<i></i>'.repeat(n)+'</div>';
+  h+='<div class="ax"><span>DI · 1</span><span>'+n+'</span></div>';return h}
+function renderSegs(){const on=outOn('PIX');$('segCard').style.display=on?'block':'none';if(!on)return;
+  const ss=segs();const items=ss.map((x,k)=>{const r=rng(x.d);return {a:r[0],b:r[1],label:x.d.name,col:SEGC[k%SEGC.length],i:x.i}});
+  $('segMap').innerHTML=barHtml(items,true);
+  $('segList').innerHTML=ss.map((x,k)=>{const r=rng(x.d);return '<div><span class="sw" style="background:'+SEGC[k%SEGC.length]+'"></span><b>'+esc(x.d.name)+'</b><span class="mute">'+L('pixeli ','pixels ')+r[0]+'–'+r[1]+' · '+segLen(r[0],r[1])+'</span></div>'}).join('')||'<div class="mute">'+L('Niciun segment.','No segments.')+'</div>';
+  $('segAdd').disabled=!freeRange();splitPrev()}
+// first free range on the strip (or null)
+function freeRange(skip){const n=pxN();const used=segs().filter(x=>x.i!==skip).map(x=>rng(x.d)).sort((a,b)=>a[0]-b[0]);let p=1;
+  for(const r of used){if(r[0]>p)return [p,r[0]-1];p=Math.max(p,r[1]+1)}return p<=n?[p,n]:null}
+function addSeg(){const ss=segs();
+  // the strip used as one whole light: make it the first segment, so the rest of the strip is free
+  if(ss.length==1&&!ss[0].d.px){const n=pxN(),h=Math.max(1,Math.floor(n/2));ss[0].d.px=[1,h];if(h>=n){toast(L('Banda are un singur pixel','The strip has one pixel'),1);return}}
+  const fr=freeRange();if(!fr){toast(L('Nu mai sunt pixeli liberi','No free pixels left'),1);return}
+  editDev(-1,'PIX',fr)}
+
+// Split the strip in k parts: the parts from both ends inwards are equal, the middle one gets
+// what is left (13 / 3 -> 4 · 5 · 4). With an even k the two middle parts share the rest.
+function splitSizes(n,k){k=Math.max(1,Math.min(k,n));const base=Math.floor(n/k);let rem=n-base*k;const a=Array(k).fill(base);
+  if(k%2)a[(k-1)/2]+=rem;else{a[k/2-1]+=Math.ceil(rem/2);a[k/2]+=Math.floor(rem/2)}return a}
+function splitPrev(){const n=pxN(),k=parseInt($('splitN').value)||1;const a=splitSizes(n,k);let p=1;
+  $('splitHint').textContent=n+' '+L('pixeli','pixels')+' → '+a.map(x=>{const r=p+'–'+(p+x-1);p+=x;return x+' ('+r+')'}).join(' · ')}
+function doSplit(){const n=pxN(),k=Math.max(1,Math.min(30,parseInt($('splitN').value)||1));if(k>n){toast(L('Banda are doar ','The strip only has ')+n+L(' pixeli',' pixels'),1);return}
+  const a=splitSizes(n,k);const ss=segs();
+  if(ss.length>k&&!confirm(L('Ai ','You have ')+ss.length+L(' segmente; ultimele ',' segments; the last ')+(ss.length-k)+L(' vor fi șterse. Continui?',' will be deleted. Continue?')))return;
+  if(ss.length>k){const del=ss.slice(k).map(x=>x.d);CFG.devices=CFG.devices.filter(d=>!del.includes(d))}
+  const tpl=ss.length?clone(ss[0].d):clone(DEFDEV.PIX);let p=1;
+  for(let i=0;i<k;i++){const r=[p,p+a[i]-1];p+=a[i];
+    if(i<ss.length&&ss[i])ss[i].d.px=r;
+    else{const d=clone(tpl);d.name=L('Segment ','Segment ')+(i+1);d.id='segment_'+(i+1);while(CFG.devices.some(x=>x.id==d.id))d.id+='_';d.px=r;CFG.devices.push(d)}}
+  if(k==1)delete segs()[0].d.px;
+  setDirty(true);renderAll()}
+function segPrev(){if(!edit||edit.out!='PIX')return;const n=pxN();let a=parseInt($('d_pxFrom').value)||1,b=parseInt($('d_pxTo').value)||n;
+  const others=segs().filter(x=>x.i!==editIdx).map((x,k)=>{const r=rng(x.d);return {a:r[0],b:r[1],label:x.d.name,col:'#3a4a6e'}});
+  const me={a:Math.max(1,Math.min(a,n)),b:Math.max(1,Math.min(b,n)),label:($('d_name').value||L('acest segment','this segment')),col:SEGC[0],sel:true};
+  $('segEdMap').innerHTML=barHtml(others.concat(me.a<=me.b?[me]:[]),false);
+  const ov=others.find(o=>!(b<o.a||a>o.b));
+  $('segHint').innerHTML=a>b?'<span style="color:var(--err)">'+L('„De la” trebuie să fie ≤ „până la”','"From" must be ≤ "to"')+'</span>':b>n?'<span style="color:var(--err)">'+L('Banda are doar ','The strip only has ')+n+L(' pixeli',' pixels')+'</span>':ov?'<span style="color:var(--err)">'+L('Se suprapune cu „','Overlaps "')+esc(ov.label)+'” ('+ov.a+'–'+ov.b+')</span>':
+    segLen(a,b)+
+    seqTxt(a,b)}
+function seqTxt(a,b){const m=$('d_seq').value;if(m=='none')return '';
+  const t={start:a+' → '+b,end:b+' → '+a,center:L('mijloc → ','middle → ')+a+L(' și ',' and ')+b,edges:a+L(' și ',' and ')+b+L(' → mijloc',' → middle')}[m];
+  return '<br>'+L('Efectul secvențial: ','Sequential effect: ')+L('pixelii ','pixels ')+t+'.'}
+
+// ---------------------------------------------------------------- button matrix
+function bmVal(d,n){return (d.in||[]).includes(n)?'up':(d.in2||[]).includes(n)?'down':''}
+function renderBM(){const ds=CFG.devices||[];const ins=HW.inputs;
+  $('bmHead').innerHTML='<tr><th>'+L('Lumină','Light')+'</th>'+ins.map(n=>'<th class="c">'+n+'</th>').join('')+'</tr>';
+  $('bmBody').innerHTML=ds.map((d,i)=>'<tr><td><b>'+esc(d.name)+'</b><div class="mute small">'+d.out+(d.out=='PIX'&&d.px?' · '+d.px[0]+'–'+d.px[1]:'')+'</div></td>'+ins.map(n=>{const v=bmVal(d,n);
+    const one=d.type!='switch'&&!(d.in2||[]).length;const o=d.type=='switch'?[['',L('—','—')],['up',L('comută','toggle')]]:[['',L('—','—')],['up',one?L('▲▼ buton unic','▲▼ single button'):L('▲ sus','▲ up')],['down',L('▼ jos','▼ down')]];
+    return '<td class="c"><select class="'+(v?'on1':'')+'" onchange="bmSet('+i+',\''+n+'\',this.value)">'+o.map(x=>'<option value="'+x[0]+'"'+(x[0]==v?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></td>'}).join('')+'</tr>').join('')}
+function bmSet(i,n,v){const d=CFG.devices[i];d.in=(d.in||[]).filter(x=>x!=n);d.in2=(d.in2||[]).filter(x=>x!=n);
+  if(v=='up')d.in.push(n);if(v=='down')d.in2.push(n);
+  // a single "up" with no "down" becomes the single-button mode automatically
+  setDirty(true);renderAll()}
 
 // ---------------------------------------------------------------- save
 async function sendCfg(body,okMsg){try{const r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -521,7 +623,7 @@ function pixChg(){const o=CFG.outputs;o.leds=Math.max(1,Math.min(1000,parseInt($
   if(o.type!=t||o.chip!=$('o_chip').value){const was=o.type;o.type=t;o.chip=$('o_chip').value;if(was!=t)o.order=t=='cct'?'WCX':'GRB';orderOpts()}
   o.order=$('o_order').value;o.warmK=Math.max(1500,Math.min(4500,parseInt($('o_warmK').value)||2700));o.coldK=Math.max(4000,Math.min(10000,parseInt($('o_coldK').value)||6500));
   if(o.coldK<=o.warmK)o.coldK=o.warmK+500;$('o_warmK').value=o.warmK;$('o_coldK').value=o.coldK;
-  setDirty(true);renderLiveDevs();renderDevTable()}
+  setDirty(true);renderLiveDevs();renderDevTable();renderSegs()}
 function renderSel(){const o=CFG.outputs||{};document.querySelectorAll('#selBox label').forEach(l=>{const a=l.dataset.v==(o.use||'both');l.classList.toggle('act',a);l.querySelector('input').checked=a});
   $('pixBox').style.display=outOn('PIX')?'block':'none';$('o_leds').value=o.leds||60;$('o_chip').value=o.chip||'ws2811';
   $('o_type').value=o.type||'rgb';$('o_warmK').value=o.warmK||2700;$('o_coldK').value=o.coldK||6500;orderOpts()}
@@ -558,7 +660,7 @@ function fillForms(){const n=CFG.net,m=CFG.mqtt,s=CFG.sys;
   $('m_base').value=m.base;$('m_disc').value=m.disc;$('mqName').textContent=s.name;$('mqEx').textContent=m.base+'/<id>/set';
   $('s_name').value=s.name;$('s_host').value=s.host;$('hostPrev').textContent=s.host;$('s_admin').value='';$('s_adminSet').textContent=s.adminSet?L('(setată)','(set)'):'';$('s_admin').placeholder=s.adminSet?L('neschimbată','unchanged'):L('fără parolă','no password');$('s_freq').value=s.pwmFreq;$('s_lang').value=s.lang||'en';$('s_led').value=s.led===false?'0':'1';$('s_txLed').value=s.txLed===false?'0':'1';
   $('hname').textContent=s.name;document.title=s.name}
-function renderAll(){renderSel();renderInMap();renderOutMap();renderLiveDevs();renderDevTable();updOutputs()}
+function renderAll(){renderSel();renderInMap();renderOutMap();renderLiveDevs();renderDevTable();renderSegs();renderBM();updOutputs()}
 async function loadCfg(){const c=await api('/api/config');SAVED=clone(c);
   if(!DIRTY){CFG=c}else{CFG.net=c.net;CFG.mqtt=c.mqtt;CFG.sys=c.sys}
   LISTS.forEach(k=>{if(CFG[k]===undefined)CFG[k]=clone(c[k])})

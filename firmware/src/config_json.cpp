@@ -191,7 +191,8 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       std::string o = str(d["out"]);
       dc.out = parseOutput(o.c_str());
       if (dc.out == OUT_NONE) { err = dc.id + T(": ieșire necunoscută '", ": unknown output '") + o + "'"; return false; }
-      if (used[dc.out]) { err = T("Ieșirea ", "Output ") + o + T(" e folosită de două dispozitive", " is used by two devices"); return false; }
+      // The digital strip can carry several lights (segments); the MOSFET output only one
+      if (used[dc.out] && dc.out != OUT_PIX) { err = T("Ieșirea ", "Output ") + o + T(" e folosită de două dispozitive", " is used by two devices"); return false; }
       used[dc.out] = true;
       if (!outputEnabled(dc.out, c.out.sel)) {
         err = dc.id + T(": ieșirea ", ": output ") + o + T(" e dezactivată (vezi „Ieșiri folosite”)", " is disabled (see \"Outputs in use\")");
@@ -239,6 +240,16 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
         else if (sq == "edges") dc.seq = SEQ_EDGES;
         else { err = dc.id + T(": efect secvențial necunoscut '", ": unknown sequential effect '") + sq + "'"; return false; }
         dc.seqMs = clampv<int>(d["seqMs"] | 700, 50, 10000);
+        JsonArrayConst px = d["px"].as<JsonArrayConst>();
+        if (!px.isNull()) {
+          int a = px[0] | 0, b = px[1] | 0;
+          if (px.size() != 2 || a < 1 || b < a || b > MAX_LEDS) {
+            err = dc.id + T(": interval de pixeli invalid", ": invalid pixel range");
+            return false;
+          }
+          dc.pxFrom = (uint16_t)a;
+          dc.pxTo = (uint16_t)b;
+        }
       }
       if (dc.type == DT_RGB) dc.minPct = 0;  // pixels have their own resolution, no offset needed
       dc.restore = d["restore"] | true;
@@ -252,6 +263,36 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
       d.mirCold = (uint16_t)(1000000UL / c.out.coldK);
       d.mirWarm = (uint16_t)(1000000UL / c.out.warmK);
     }
+  if (c.devs.size() > MAX_DEVS) {
+    err = T("Prea multe lumini (maxim ", "Too many lights (at most ") + std::to_string(MAX_DEVS) + ")";
+    return false;
+  }
+  // Digital strip segments: inside the strip, no overlap; a light on the whole strip must be alone
+  {
+    std::vector<const DevCfg*> seg;
+    for (const DevCfg& d : c.devs)
+      if (d.out == OUT_PIX) seg.push_back(&d);
+    for (size_t i = 0; i < seg.size(); ++i) {
+      const DevCfg& d = *seg[i];
+      if (seg.size() > 1 && !d.pxFrom) {
+        err = d.name + T(": cu mai multe lumini pe banda digitală, fiecare are nevoie de un interval de pixeli",
+                         ": with several lights on the digital strip each one needs a pixel range");
+        return false;
+      }
+      if (d.pxTo > c.out.leds) {
+        err = d.name + T(": pixelii ", ": pixels ") + std::to_string(d.pxFrom) + "–" + std::to_string(d.pxTo) +
+              T(" depășesc banda (", " go past the strip (") + std::to_string(c.out.leds) + T(" pixeli)", " pixels)");
+        return false;
+      }
+      for (size_t k = 0; k < i; ++k) {
+        const DevCfg& e = *seg[k];
+        if (d.pxFrom <= e.pxTo && e.pxFrom <= d.pxTo) {
+          err = d.name + T(" se suprapune cu ", " overlaps ") + e.name;
+          return false;
+        }
+      }
+    }
+  }
   // A device left on an output that was just switched off (outputs changed without the device list)
   char nb[8];
   for (const DevCfg& d : c.devs)
@@ -332,6 +373,11 @@ void configToJson(const Config& c, JsonObject j, bool redact) {
         static const char* SQ[] = {"none", "start", "end", "center", "edges"};
         o["seq"] = SQ[d.seq <= SEQ_EDGES ? d.seq : 0];
         o["seqMs"] = d.seqMs;
+        if (d.pxFrom) {
+          JsonArray px = o["px"].to<JsonArray>();
+          px.add(d.pxFrom);
+          px.add(d.pxTo);
+        }
       }
     } else {
       o["mode"] = d.mode == SW_LATCH ? "latch" : d.mode == SW_FOLLOW ? "follow" : "push";
