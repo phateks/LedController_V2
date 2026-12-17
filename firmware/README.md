@@ -26,7 +26,7 @@ Placa are **două ieșiri**, iar din interfață alegi pe care o folosești:
 | Rețea | WiFi, DHCP sau IP fix. AP de configurare la prima pornire și când rețeaua lipsește 60 s. |
 | Home Assistant | MQTT discovery: o `light` pe fiecare ieșire, plus IP, uptime, semnal WiFi, ieșirile folosite și un buton Restart. |
 | Limbă | Interfața web în engleză (implicit) sau română, din **System → Language**. Numele entităților trimise în Home Assistant (diagnostic, Restart, efecte) urmează limba aleasă. |
-| Întreținere | Backup/restaurare, actualizare firmware direct din release-urile GitHub (cu verificare SHA-256) sau din browser (OTA), parolă pe interfață, stare live, revenire la ultima stare (inclusiv culoarea) după pana de curent. |
+| Întreținere | Backup/restaurare, actualizare firmware direct din release-urile GitHub (cu verificare SHA-256) sau din browser (OTA), stare live, revenire la ultima stare (inclusiv culoarea) după pana de curent. |
 | Release | Automat pe GitHub la fiecare tag `fw-v*`, cu `.bin` de actualizare și imagine completă pentru plăci noi. |
 
 ## Pornire rapidă
@@ -42,7 +42,7 @@ Placa are **două ieșiri**, iar din interfață alegi pe care o folosești:
 | Ghid | Conține |
 |---|---|
 | [01 – Instalare](docs/01-instalare.md) | Din release fără compilare, cu PlatformIO, prin rețea (OTA), teste pe PC |
-| [02 – Prima pornire](docs/02-prima-pornire.md) | AP de configurare, WiFi, MQTT, parolă, ce se întâmplă când pică rețeaua, reset |
+| [02 – Prima pornire](docs/02-prima-pornire.md) | AP de configurare, WiFi, MQTT, limba, ce se întâmplă când pică rețeaua, reset |
 | [03 – Ieșiri și butoane](docs/03-iesiri-si-butoane.md) | Selecția MOSFET / digitală / ambele, setările benzii, dimming, butoane |
 | [04 – Home Assistant și MQTT](docs/04-home-assistant-mqtt.md) | Entitățile create, topicurile, comenzile (inclusiv culoare) |
 | [05 – Hardware](docs/05-hardware.md) | Conectori, pini, LED-uri, arhitectura firmware-ului |

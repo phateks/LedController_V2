@@ -32,11 +32,7 @@ Placa e doar pe WiFi. Dacă o pui pe SSID-ul de IoT, broker-ul MQTT trebuie să 
 
 ## Limba
 
-Interfața pornește în **engleză**. Din **System → Language** alegi **Română**; setarea se salvează pe placă. Limba se aplică și numelor pe care placa le trimite în Home Assistant (senzorii de diagnostic, butonul Restart, numele efectelor). Automatizările care trimit efecte merg cu numele în oricare dintre cele două limbi.
-
-## 5. Parolă pe interfață (opțional)
-
-**Sistem → Parolă interfață**, utilizator `admin`. Se cere la interfață, la API și la actualizarea firmware-ului. În modul AP interfața e deschisă, ca să nu rămâi blocat dacă uiți parola.
+Interfața pornește în **engleză**. Din meniul din stânga apeși pe butonul cu globul (arată limba curentă) și alegi **Română** din lista de sub el; setarea se salvează pe placă imediat. Limba se aplică și numelor pe care placa le trimite în Home Assistant (senzorii de diagnostic, butonul Restart, numele efectelor). Automatizările care trimit efecte merg cu numele în oricare dintre cele două limbi.
 
 ## LED-ul de stare (LED2)
 

@@ -124,7 +124,7 @@ bool configFromJson(JsonVariantConst j, const Config& old, Config& c, std::strin
   if (!s.isNull()) {
     if (!s["name"].isNull()) c.sys.name = str(s["name"]);
     if (!s["host"].isNull()) c.sys.host = str(s["host"]);
-    if (s["admin"].is<const char*>()) c.sys.admin = str(s["admin"]);
+    // "admin" (web UI password) is no longer used: a forgotten password locked people out
     if (!s["lang"].isNull()) c.sys.lang = str(s["lang"]) == "ro" ? LANG_RO : LANG_EN;
     if (!s["pwmFreq"].isNull()) c.sys.pwmFreq = clampv<int>(s["pwmFreq"].as<int>(), 100, 20000);
     if (!s["led"].isNull()) c.sys.statusLed = s["led"].as<bool>();
@@ -334,7 +334,6 @@ void configToJson(const Config& c, JsonObject j, bool redact) {
   JsonObject s = j["sys"].to<JsonObject>();
   s["name"] = c.sys.name;
   s["host"] = c.sys.host;
-  putSecret(s, "admin", c.sys.admin, redact);
   s["lang"] = c.sys.lang == LANG_RO ? "ro" : "en";
   s["pwmFreq"] = c.sys.pwmFreq;
   s["led"] = c.sys.statusLed;

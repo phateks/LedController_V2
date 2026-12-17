@@ -83,8 +83,8 @@ static void doCheck() {
   }
   int code = ok ? http.GET() : -1;
   if (code != 200) {
-    fail(code == 404 ? T("Niciun release publicat pe GitHub", "No release published on GitHub")
-                     : std::string(T("GitHub nu răspunde: ", "GitHub not reachable: ")) +
+    fail(code == 404 ? T("Nu există încă nicio versiune publicată", "No version published yet")
+                     : std::string(T("Serverul de actualizări nu răspunde: ", "Update server not reachable: ")) +
                            (code < 0 ? http.errorToString(code).c_str() : ("HTTP " + std::to_string(code)).c_str()));
     http.end();
     return;
@@ -103,7 +103,7 @@ static void doCheck() {
   // WiFi; parsing straight from the TLS stream stopped early on a weak signal.
   int len = http.getSize();
   if (len > 65536) {
-    fail(T("Răspuns GitHub prea mare", "GitHub answer too large"));
+    fail(T("Răspuns prea mare de la serverul de actualizări", "Update server answer too large"));
     http.end();
     return;
   }
@@ -112,7 +112,7 @@ static void doCheck() {
   JsonDocument doc;
   DeserializationError de = deserializeJson(doc, body, DeserializationOption::Filter(filter));
   if (de) {
-    fail(std::string(T("Răspuns GitHub invalid: ", "Invalid GitHub answer: ")) + de.c_str() + " (" +
+    fail(std::string(T("Răspuns invalid de la serverul de actualizări: ", "Invalid update server answer: ")) + de.c_str() + " (" +
          std::to_string(body.length()) + "/" + std::to_string(len) + " B)");
     return;
   }
@@ -251,7 +251,7 @@ static void doInstall() {
   mbedtls_sha256_finish(&ctx, dig);
   mbedtls_sha256_free(&ctx);
 
-  if (e.empty() && !sha.empty() && hex(dig, 32) != sha) e = T("SHA-256 diferit de cel publicat pe GitHub", "SHA-256 does not match GitHub");
+  if (e.empty() && !sha.empty() && hex(dig, 32) != sha) e = T("amprenta SHA-256 nu se potrivește", "SHA-256 does not match");
   if (!e.empty()) {
     Update.abort();
     fail(std::string(T("Actualizare oprită, firmware-ul vechi rămâne: ", "Update stopped, the old firmware stays: ")) + e);
@@ -327,7 +327,6 @@ void status(JsonObject o) {
   G g;
   o["state"] = names[st_];
   o["cur"] = FW_VERSION;
-  o["repo"] = GH_REPO;
   if (!latest_.empty()) {
     o["latest"] = latest_;
     o["tag"] = tag_;
