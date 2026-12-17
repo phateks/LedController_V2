@@ -1,12 +1,13 @@
 # Firmware build + GitHub release for the LED Controller V2 (folder firmware/)
 #
-# Release:   git tag fw-v1.0.1 && git push origin fw-v1.0.1
-#            -> builds, creates the release "Firmware 1.0.1" with:
+# Release:   Actions -> "Firmware release" -> Run workflow -> fill in "version" (e.g. 1.7.0)
+#            (or from a terminal: git tag fw-v1.7.0 && git push origin fw-v1.7.0)
+#            -> builds, creates the tag fw-v1.7.0 and the release "Firmware 1.7.0" with:
 #               led_controller-1.0.1.bin          (OTA: web UI "Firmware update" / pio ..._ota)
 #               led_controller-1.0.1-factory.bin  (full image for a new board, flash at 0x0)
 #            Release text = the messages of the commits since the previous fw-v* tag that touch
 #            firmware/ or this workflow (subject + description), then the install instructions.
-# Test only: Actions -> "Firmware release" -> Run workflow (builds, no release, files as artifact)
+# Test only: Run workflow with "version" left empty (builds, no tag, no release, files as artifact)
 #
 # The version shown in the web UI / Home Assistant is taken from the tag
 # (FW_VERSION in firmware/src/app.h is overwritten during the build).
@@ -16,6 +17,11 @@ on:
   push:
     tags: ["fw-v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.7.0 (creates the tag fw-v1.7.0). Empty = test build only, no release."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -34,12 +40,21 @@ jobs:
       - name: Version from tag
         id: ver
         run: |
+          IN="${{ github.event.inputs.version }}"
+          IN="${IN#fw-v}"; IN="${IN#v}"
           if [[ "$GITHUB_REF" == refs/tags/fw-v* ]]; then
             VER="${GITHUB_REF#refs/tags/fw-v}"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$IN" ]]; then
+            if ! [[ "$IN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Version must look like 1.7.0 (got '$IN')"; exit 1; fi
+            if git rev-parse -q --verify "refs/tags/fw-v$IN" >/dev/null; then echo "::error::The tag fw-v$IN already exists: pick a new version"; exit 1; fi
+            VER="$IN"
+            echo "release=true" >> "$GITHUB_OUTPUT"
           else
             VER="$(grep -oP '#define FW_VERSION "\K[^"]+' src/app.h)-dev+${GITHUB_SHA::7}"
           fi
           echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=fw-v$VER" >> "$GITHUB_OUTPUT"
           sed -i "s/#define FW_VERSION \".*\"/#define FW_VERSION \"$VER\"/" src/app.h
           grep FW_VERSION src/app.h
 
@@ -88,11 +103,11 @@ jobs:
           path: firmware/dist/*
 
       - name: Release notes
-        if: startsWith(github.ref, 'refs/tags/fw-v')
+        if: steps.ver.outputs.release == 'true'
         run: |
           VER="${{ steps.ver.outputs.version }}"
-          PREV=$(git describe --tags --abbrev=0 --match 'fw-v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
-          RANGE="${PREV:+$PREV..}${GITHUB_REF_NAME}"
+          PREV=$(git describe --tags --abbrev=0 --match 'fw-v*' --exclude "fw-v$VER" "$GITHUB_SHA" 2>/dev/null || true)
+          RANGE="${PREV:+$PREV..}${GITHUB_SHA}"
           echo "Changes in $RANGE"
           N="$RUNNER_TEMP/notes.md"
           {
@@ -111,9 +126,11 @@ jobs:
           cat "$N"
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/fw-v')
+        if: steps.ver.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Firmware ${{ steps.ver.outputs.version }}
           files: firmware/dist/*
           body_path: ${{ runner.temp }}/notes.md
