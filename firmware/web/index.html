@@ -146,6 +146,7 @@ progress{width:100%}
  body{padding-bottom:70px}#savebar{bottom:64px}main{padding:12px 12px 20px}}
 @media(max-width:600px){main{padding:6px 12px 20px}.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{height:206px}.iobox{grid-template-columns:minmax(0,1fr)}.ior .mb{width:44px}}
 select.fit{width:auto;min-width:150px;display:block}
+.rsov{position:fixed;inset:0;z-index:50;background:#0d1117e6;display:flex;align-items:center;justify-content:center;padding:20px}.rsov .card{max-width:420px}.rsov p{margin:6px 0}
 </style>
 </head>
 <body>
@@ -657,8 +658,13 @@ function bmSet(i,n,v){const d=CFG.devices[i];d.in=(d.in||[]).filter(x=>x!=n);d.i
 // ---------------------------------------------------------------- save
 async function sendCfg(body,okMsg){try{const r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){toast(r.err||L('Eroare','Error'),1);return false}
-    if(r.reboot){if(confirm(okMsg+L('\nSetările de rețea/acces se aplică după repornire. Repornesc acum?','\nNetwork/access settings apply after a restart. Restart now?')))post('/api/reboot',L('Repornesc… reconectează-te la noua adresă.','Restarting… reconnect to the new address.'))}else toast(okMsg);
+    if(r.rebooting){showRestart(body.net&&body.net.ssid,body.sys&&body.sys.host);return true}
+    else if(r.reboot){if(confirm(okMsg+L('\nSetările de rețea/acces se aplică după repornire. Repornesc acum?','\nNetwork/access settings apply after a restart. Restart now?')))post('/api/reboot',L('Repornesc… reconectează-te la noua adresă.','Restarting… reconnect to the new address.'))}else toast(okMsg);
     await loadCfg();return true}catch(e){toast(e.message,1);return false}}
+// Shown after the first network setup: the board restarts by itself and leaves the access point
+function showRestart(ssid,host){const d=document.createElement('div');d.className='rsov';
+  d.innerHTML='<div class="card"><h2>'+L('Rețea salvată','Network saved')+'</h2><p>'+L('Placa repornește acum și se conectează la ','The board is restarting and joining ')+'<b>'+esc(ssid||'WiFi')+'</b>.</p><p class="mute small">'+L('Rețeaua de configurare dispare. Conectează telefonul înapoi la rețeaua ta și deschide placa la noua adresă (o găsești în router sau la http://','The setup network goes away. Reconnect the phone to your own network and open the board at its new address (in your router or at http://')+esc(host||(CFG&&CFG.sys&&CFG.sys.host)||'ledcontroller')+'.local).</p></div>';
+  document.body.appendChild(d)}
 const LISTS=['devices','outputs'];
 // Preview of the sequential effect in the device editor (12 dots, fill then empty, loops)
 let seqTimer=null;

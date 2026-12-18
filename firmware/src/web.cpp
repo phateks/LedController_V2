@@ -301,6 +301,12 @@ void begin() {
         res["ok"] = ok;
         if (!ok) res["err"] = err;
         res["reboot"] = reboot;
+        // First setup through the access point: restart by itself. Phone captive-portal
+        // browsers hide the "Restart now?" question, so the board stayed in AP mode.
+        if (ok && reboot && (net::setupMode() || net::apActive())) {
+          res["rebooting"] = true;
+          app::requestReboot(2500);
+        }
         sendJson(r, res, ok ? 200 : 422);
       },
       nullptr, collectBody);
