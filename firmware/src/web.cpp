@@ -144,14 +144,19 @@ static void onWs(AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType typ
   }
 }
 
+// Button state as "10" (IN1 pressed, IN2 released). Caller holds app::Lock or not, both fine.
+static void inStr(char* v) {
+  const bool* in = hal::inputs();
+  for (int i = 0; i < N_IN; ++i) v[i] = in[i] ? '1' : '0';
+  v[N_IN] = 0;
+}
+
 static void sendInputs() {
   char v[N_IN + 1];
   {
     app::Lock l;
-    const bool* in = hal::inputs();
-    for (int i = 0; i < N_IN; ++i) v[i] = in[i] ? '1' : '0';
+    inStr(v);
   }
-  v[N_IN] = 0;
   String s = String("{\"t\":\"in\",\"v\":\"") + v + "\"}";
   ws.textAll(s);
 }
@@ -178,6 +183,11 @@ static void sendDevices(uint32_t mask, bool all) {
       }
     }
     for (uint8_t k = 0; k < N_OUT; ++k) o.add(app::outputDuty(k));
+    // The buttons ride along on every update: on a weak link a dropped "in" message would
+    // otherwise leave the indicators (and "Learn") without the press.
+    char v[N_IN + 1];
+    inStr(v);
+    doc["in"] = v;
   }
   String s;
   serializeJson(doc, s);
@@ -188,6 +198,12 @@ static void sendStatus() {
   JsonDocument doc;
   doc["t"] = "st";
   statusInfo(doc.as<JsonObject>());
+  {
+    char v[N_IN + 1];
+    app::Lock l;
+    inStr(v);
+    doc["in"] = v;
+  }
   String s;
   serializeJson(doc, s);
   ws.textAll(s);
@@ -198,7 +214,7 @@ void configChanged() { ws.textAll("{\"t\":\"cfg\"}"); }
 void loop(uint32_t now, uint32_t changed) {
   if (now - lastClean_ > 1000) {
     lastClean_ = now;
-    ws.cleanupClients();
+    ws.cleanupClients(3);  // phones leave dead connections behind: keep at most 3
   }
   if (ws.count() == 0) {
     app::inDirty = false;
@@ -218,6 +234,9 @@ void loop(uint32_t now, uint32_t changed) {
     lastIn_ = now;
     sendInputs();
   }
+  // Output indicator alone (bit 31, ~10/s while fading): skip it while a slow client still has
+  // messages queued, so button presses and light changes are not the ones dropped
+  if (changed == 0x80000000u && !ws.availableForWriteAll()) changed = 0;
   if (changed) sendDevices(changed, false);
   if (now - lastSt_ > 2000) {
     lastSt_ = now;
